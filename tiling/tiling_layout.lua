@@ -198,9 +198,9 @@ function Container:recalc()
 		local cell_size = Size(self.rect.size)
 		cell_size[len_dim] = curr_len
 
-		total_len_so_far = total_len_so_far + curr_len
-
 		child.container:set_rect(Rect(cell_pos, cell_size))
+
+		total_len_so_far = total_len_so_far + curr_len
 	end
 end
 
@@ -219,7 +219,7 @@ local function print_container(c, prefix)
 end
 
 local main = Container(nil, SplitMode.LONG_SIDE)
-main.rect = Rect(Point(0, 0), Size(1000, 1000))
+main:set_rect(Rect(Point(0, 0), Size(1000, 1000)))
 local l = main:add_child(Constraint())
 l:add_child(Constraint())
 l:add_child(Constraint())
