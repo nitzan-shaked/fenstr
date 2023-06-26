@@ -4,6 +4,9 @@ local Size = require("geom.size")
 local class = require("utils.class")
 
 local tiling_constraint = require("tiling.tiling_constraint")
+local Constraint = tiling_constraint.Constraint
+local ConstraintAbsolute = tiling_constraint.ConstraintAbsolute
+local ConstraintRatio = tiling_constraint.ConstraintRatio
 
 --[[ LOGIC ]]
 
@@ -16,11 +19,11 @@ local SplitMode = {
 
 ---@class ChildContainer
 ---@operator call: ChildContainer
----@field constraint Constraint?
+---@field constraint Constraint
 ---@field container Container
 local ChildContainer = class("ChildContainer")
 
----@param constraint Constraint?
+---@param constraint Constraint
 ---@param container Container
 function ChildContainer:__init(constraint, container)
 	self.constraint = constraint
@@ -71,7 +74,7 @@ function Container:set_rect(rect)
 	self:recalc()
 end
 
----@param constraint Constraint?
+---@param constraint Constraint
 ---@return Container
 function Container:add_child(constraint)
 	local new_split_mode = (
@@ -105,22 +108,99 @@ function Container:recalc()
 	local split_mode = self:resolve_split_mode()
 	local split_dim = split_mode == SplitMode.HORIZ and "x" or "y"
 	local len_dim   = split_mode == SplitMode.HORIZ and "w" or "h"
-
 	local total_len = self.rect[len_dim]
-	local n_children = #self.children
-	local cell_len = total_len / n_children
 
-	for i=1,n_children do
-		local t1 = math.floor(i * cell_len)
-		local t2 = math.floor((i + 1) * cell_len)
+	local total_min_len = 0
+	local total_req_len = 0
+	local n_no_constraint = 0
 
+	for _, child in ipairs(self.children) do
+		local cons = child.constraint
+		local min_len = cons.min_len
+		local req_len = cons:req_len(total_len)
+		if req_len == nil then
+			n_no_constraint = n_no_constraint + 1
+			req_len = 0
+		end
+		total_min_len = total_min_len + min_len
+		total_req_len = total_req_len + math.max(min_len, req_len)
+	end
+
+	---@type integer[]
+	local lengths = {}
+
+	if total_min_len > total_len then
+		-- not enough len for even minimum?
+		local k = total_len / total_min_len
+		for _, child in ipairs(self.children) do
+			local cons = child.constraint
+			local min_len = cons.min_len
+			table.insert(lengths, min_len * k)
+		end
+
+	elseif total_req_len > total_len then
+		-- enough for minimum but not enough for requested;
+		-- give the minimum to those that will settle for it,
+		-- and scale the rest.
+		local non_min_demand = total_req_len - total_min_len
+		local non_min_supply = total_len - total_min_len
+		local k = non_min_supply / non_min_demand
+		for _, child in ipairs(self.children) do
+			local cons = child.constraint
+			local min_len = cons.min_len
+			local req_len = cons:req_len(total_len)
+			if req_len == nil then
+				req_len = min_len
+			end
+			table.insert(lengths, min_len + (req_len - min_len) * k)
+		end
+
+	else
+		-- enough for requested lengths, and possibly even "and then some";
+		local spare_len = total_len - total_req_len
+
+		if n_no_constraint > 0 then
+			-- given everyone their requested length,
+			-- filling the spare with those that did NOT specify ratio or absolute
+			for _, child in ipairs(self.children) do
+				local cons = child.constraint
+				local min_len = cons.min_len
+				local req_len = cons:req_len(total_len)
+				if req_len == nil then
+					req_len = min_len + spare_len / n_no_constraint
+				end
+				table.insert(lengths, req_len)
+			end
+		else
+			-- if there are no such children, give the rest to everyone equally.
+			local n_children = #self.children
+			for _, child in ipairs(self.children) do
+				local cons = child.constraint
+				local min_len = cons.min_len
+				local req_len = cons:req_len(total_len)
+				if req_len == nil then
+					req_len = min_len
+				end
+				req_len = math.max(req_len, min_len)
+				req_len = req_len + spare_len / n_children
+				table.insert(lengths, req_len)
+			end
+		end
+
+	end
+
+	local total_len_so_far = 0
+	for i, child in pairs(self.children) do
 		local cell_pos = Point(self.rect.top_left)
-		cell_pos[split_dim] = t1
+		cell_pos[split_dim] = total_len_so_far
 
+		local curr_len = math.floor(lengths[i])
 		local cell_size = Size(self.rect.size)
-		cell_size[len_dim] = t2 - t1
+		cell_size[len_dim] = curr_len
 
-		self.children[i].container:set_rect(Rect(cell_pos, cell_size))
+		total_len_so_far = total_len_so_far + curr_len
+
+		child.container:set_rect(Rect(cell_pos, cell_size))
 	end
 end
 
@@ -140,11 +220,11 @@ end
 
 local main = Container(nil, SplitMode.LONG_SIDE)
 main.rect = Rect(Point(0, 0), Size(1000, 1000))
-local l = main:add_child()
-l:add_child()
-l:add_child()
-local r = main:add_child()
-r:add_child()
-r:add_child()
-r:add_child()
+local l = main:add_child(Constraint())
+l:add_child(Constraint())
+l:add_child(Constraint())
+local r = main:add_child(Constraint())
+r:add_child(Constraint())
+r:add_child(Constraint())
+r:add_child(Constraint())
 print_container(main)
