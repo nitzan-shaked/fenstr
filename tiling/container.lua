@@ -248,7 +248,7 @@ end
 
 ---@param screen Screen
 ---@return Container
-local function container_for_screen(screen)
+function Container.for_screen(screen)
 	local c = Container(nil, SplitMode.LONG_SIDE)
 	local f = Rect(screen:frame())
 	local margin = Size(GAP, GAP)
@@ -259,10 +259,8 @@ local function container_for_screen(screen)
 	return c
 end
 
+Container.SplitMode = SplitMode
+
 --[[ MODULE ]]
 
-return {
-	SplitMode=SplitMode,
-	Container=Container,
-	container_for_screen=container_for_screen,
-}
+return Container

@@ -4,14 +4,12 @@ local Point = require("geom.point")
 local Rect = require("geom.rect")
 local Size = require("geom.size")
 
-local tiling_constraint = require("tiling.tiling_constraint")
-local Constraint = tiling_constraint.Constraint
-local ConstraintAbsolute = tiling_constraint.ConstraintAbsolute
-local ConstraintRatio = tiling_constraint.ConstraintRatio
+local size_hint = require("tiling.size_hint")
+local SizeHint = size_hint.SizeHint
+local SizeHintAbsolute = size_hint.SizeHintAbsolute
+local SizeHintRatio = size_hint.SizeHintRatio
 
-local tiling_layout = require("tiling.tiling_layout")
-local SplitMode = tiling_layout.SplitMode
-local Container = tiling_layout.Container
+local Container = require("tiling.container")
 
 ---@param c Container
 ---@param prefix string?
@@ -23,21 +21,21 @@ local function print_container(c, prefix)
 	end
 end
 
-local main = Container(nil, SplitMode.LONG_SIDE)
+local main = Container(nil, Container.SplitMode.LONG_SIDE)
 main:set_rect(Rect(Point(0, 0), Size(1000, 1000)))
 
-local left = main:add_child(ConstraintRatio(0.5))
-left:add_child(ConstraintAbsolute(10))
-left:add_child(ConstraintAbsolute(20))
+local left = main:add_child(SizeHintRatio(0.5))
+left:add_child(SizeHintAbsolute(10))
+left:add_child(SizeHintAbsolute(20))
 
-local middle = main:add_child(Constraint())
-middle:add_child(ConstraintAbsolute(20))
-middle:add_child(Constraint())
-middle:add_child(Constraint())
+local middle = main:add_child(SizeHint())
+middle:add_child(SizeHintAbsolute(20))
+middle:add_child(SizeHint())
+middle:add_child(SizeHint())
 
-local right = main:add_child(Constraint())
-right:add_child(Constraint())
-right:add_child(Constraint())
-right:add_child(Constraint())
+local right = main:add_child(SizeHint())
+right:add_child(SizeHint())
+right:add_child(SizeHint())
+right:add_child(SizeHint())
 
 print_container(main)

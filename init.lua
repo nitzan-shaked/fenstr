@@ -87,9 +87,9 @@ for _, w in ipairs(hs.window.visibleWindows()) do
 	end
 end
 
-local tiling_layout = require("tiling.tiling_layout")
+local Container = require("tiling.container")
 local prev_container = nil
-local curr_container = tiling_layout.container_for_screen(hs.screen.mainScreen())
+local curr_container = Container.for_screen(hs.screen.mainScreen())
 
 for _, w in ipairs(terminal_windows) do
 	if not curr_container.win then
