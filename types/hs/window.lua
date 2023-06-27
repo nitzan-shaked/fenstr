@@ -24,6 +24,10 @@ function Window:setFrame(frame) end
 ---@return Geometry
 function Window:size() end
 
+---@param size Geometry
+---@return nil
+function Window:setSize(size) end
+
 ---@return Geometry
 function Window:topLeft(p) end
 

@@ -63,5 +63,7 @@ function hs.getObjectMetatable(name) end
 
 function hs.reload() end
 
+function hs.openConsole() end
+
 _G["hs"] = hs
 return hs
