@@ -16,6 +16,8 @@ local module = {
 
 ---@return Screen
 function module.primaryScreen() end
+
+---@return Screen
 function module.mainScreen() end
 
 return module

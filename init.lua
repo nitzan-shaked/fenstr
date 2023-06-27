@@ -77,14 +77,8 @@ drag.set_kbd_mods(
 
 --[[ TILING ]]
 ---[[
-local hsu = require("hammerspoon_utils")
+-- local hsu = require("hammerspoon_utils")
 -- hsu.open_debug_console()
-
-local Rect = require("geom.rect")
-
-local tiling_layout = require("tiling.tiling_layout")
-local SplitMode = tiling_layout.SplitMode
-local Container = tiling_layout.Container
 
 local terminal_windows = {}
 for _, w in ipairs(hs.window.visibleWindows()) do
@@ -93,14 +87,14 @@ for _, w in ipairs(hs.window.visibleWindows()) do
 	end
 end
 
-local main = Container(nil, SplitMode.LONG_SIDE)
-main:set_rect(Rect(hs.screen.mainScreen():frame()))
-main:set_window(terminal_windows[1])
+local tiling_layout = require("tiling.tiling_layout")
+local curr_container = tiling_layout.container_for_screen(hs.screen.mainScreen())
 
-if #terminal_windows > 1 then
-	local l, r = main:split(terminal_windows[2])
-	if #terminal_windows > 2 then
-		local r1, r2 = r:split(terminal_windows[3])
+for _, w in ipairs(terminal_windows) do
+	if not curr_container.win then
+		curr_container:set_window(w)
+	else
+		_, curr_container = curr_container:split(w)
 	end
 end
 

@@ -6,6 +6,8 @@ local class = require("utils.class")
 local tiling_constraint = require("tiling.tiling_constraint")
 local Constraint = tiling_constraint.Constraint
 
+local GAP = 4
+
 --[[ LOGIC ]]
 
 ---@enum SplitMode
@@ -138,16 +140,27 @@ function Container:remove_child(container)
 end
 
 function Container:recalc()
-	if self.win then
-		assert(#self.children == 0)
-		self.win:setFrame(self.rect)
-		return
-	end
 	local split_mode = self:resolve_split_mode()
 	local split_dim = split_mode == SplitMode.HORIZ and "x" or "y"
 	local len_dim   = split_mode == SplitMode.HORIZ and "w" or "h"
-	local total_len = self.rect[len_dim]
 
+	local margin = Size(0, 0)
+	margin[len_dim] = GAP
+	local rect = Rect(
+		self.rect.top_left + margin,
+		self.rect.size - 2 * margin
+	)
+	rect = self.rect
+
+	if self.win then
+		assert(#self.children == 0)
+		self.win:setFrame(rect)
+		return
+	end
+
+	local n_children = #self.children
+	local total_len = rect[len_dim]
+	local total_avail_len = total_len - GAP * (n_children - 1)
 	local total_min_len = 0
 	local total_req_len = 0
 	local n_no_constraint = 0
@@ -155,7 +168,7 @@ function Container:recalc()
 	for _, child in ipairs(self.children) do
 		local cons = child.constraint
 		local min_len = cons.min_len
-		local req_len = cons:req_len(total_len)
+		local req_len = cons:req_len(total_avail_len)
 		if req_len == nil then
 			n_no_constraint = n_no_constraint + 1
 			req_len = 0
@@ -167,26 +180,26 @@ function Container:recalc()
 	---@type integer[]
 	local lengths = {}
 
-	if total_min_len > total_len then
+	if total_min_len > total_avail_len then
 		-- not enough len for even minimum?
-		local k = total_len / total_min_len
+		local k = total_avail_len / total_min_len
 		for _, child in ipairs(self.children) do
 			local cons = child.constraint
 			local min_len = cons.min_len
 			table.insert(lengths, min_len * k)
 		end
 
-	elseif total_req_len > total_len then
+	elseif total_req_len > total_avail_len then
 		-- enough for minimum but not enough for requested;
 		-- give the minimum to those that will settle for it,
 		-- and scale the rest.
 		local non_min_demand = total_req_len - total_min_len
-		local non_min_supply = total_len - total_min_len
+		local non_min_supply = total_avail_len - total_min_len
 		local k = non_min_supply / non_min_demand
 		for _, child in ipairs(self.children) do
 			local cons = child.constraint
 			local min_len = cons.min_len
-			local req_len = cons:req_len(total_len)
+			local req_len = cons:req_len(total_avail_len)
 			if req_len == nil then
 				req_len = min_len
 			end
@@ -195,7 +208,7 @@ function Container:recalc()
 
 	else
 		-- enough for requested lengths, and possibly even "and then some";
-		local spare_len = total_len - total_req_len
+		local spare_len = total_avail_len - total_req_len
 
 		if n_no_constraint > 0 then
 			-- given everyone their requested length,
@@ -203,7 +216,7 @@ function Container:recalc()
 			for _, child in ipairs(self.children) do
 				local cons = child.constraint
 				local min_len = cons.min_len
-				local req_len = cons:req_len(total_len)
+				local req_len = cons:req_len(total_avail_len)
 				if req_len == nil then
 					req_len = min_len + spare_len / n_no_constraint
 				end
@@ -211,11 +224,10 @@ function Container:recalc()
 			end
 		else
 			-- if there are no such children, give the rest to everyone equally.
-			local n_children = #self.children
 			for _, child in ipairs(self.children) do
 				local cons = child.constraint
 				local min_len = cons.min_len
-				local req_len = cons:req_len(total_len)
+				local req_len = cons:req_len(total_avail_len)
 				if req_len == nil then
 					req_len = min_len
 				end
@@ -229,17 +241,30 @@ function Container:recalc()
 
 	local total_len_so_far = 0
 	for i, child in ipairs(self.children) do
-		local cell_pos = Point(self.rect.top_left)
+		local cell_pos = Point(rect.top_left)
 		cell_pos[split_dim] = cell_pos[split_dim] + total_len_so_far
 
 		local curr_len = math.floor(lengths[i])
-		local cell_size = Size(self.rect.size)
+		local cell_size = Size(rect.size)
 		cell_size[len_dim] = curr_len
 
 		child.container:set_rect(Rect(cell_pos, cell_size))
 
-		total_len_so_far = total_len_so_far + curr_len
+		total_len_so_far = total_len_so_far + curr_len + GAP
 	end
+end
+
+---@param screen Screen
+---@return Container
+local function container_for_screen(screen)
+	local c = Container(nil, SplitMode.LONG_SIDE)
+	local f = Rect(screen:frame())
+	local margin = Size(GAP, GAP)
+	c:set_rect(Rect(
+		f.top_left + margin,
+		f.size - 2 * margin
+	))
+	return c
 end
 
 --[[ MODULE ]]
@@ -247,4 +272,5 @@ end
 return {
 	SplitMode=SplitMode,
 	Container=Container,
+	container_for_screen=container_for_screen,
 }
