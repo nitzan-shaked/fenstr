@@ -143,14 +143,7 @@ function Container:recalc()
 	local split_mode = self:resolve_split_mode()
 	local split_dim = split_mode == SplitMode.HORIZ and "x" or "y"
 	local len_dim   = split_mode == SplitMode.HORIZ and "w" or "h"
-
-	local margin = Size(0, 0)
-	margin[len_dim] = GAP
-	local rect = Rect(
-		self.rect.top_left + margin,
-		self.rect.size - 2 * margin
-	)
-	rect = self.rect
+	local rect = self.rect
 
 	if self.win then
 		assert(#self.children == 0)

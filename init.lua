@@ -88,13 +88,14 @@ for _, w in ipairs(hs.window.visibleWindows()) do
 end
 
 local tiling_layout = require("tiling.tiling_layout")
+local prev_container = nil
 local curr_container = tiling_layout.container_for_screen(hs.screen.mainScreen())
 
 for _, w in ipairs(terminal_windows) do
 	if not curr_container.win then
 		curr_container:set_window(w)
 	else
-		_, curr_container = curr_container:split(w)
+		prev_container, curr_container = curr_container:split(w)
 	end
 end
 

@@ -6,6 +6,9 @@ local Window = {}
 ---@return integer
 function Window:id() end
 
+---@return Application
+function Window:application() end
+
 ---@return Screen
 function Window:screen() end
 
@@ -55,5 +58,11 @@ function module.focusedWindow() end
 ---@param win_id integer | Window
 ---@param include_alpha boolean?
 function module.snapshotForID(win_id, include_alpha) end
+
+---@return Window[]
+function module.allWindows() end
+
+---@return Window[]
+function module.visibleWindows() end
 
 return module
