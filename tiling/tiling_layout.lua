@@ -3,8 +3,7 @@ local Rect = require("geom.rect")
 local Size = require("geom.size")
 local class = require("utils.class")
 
-local tiling_constraint = require("tiling.tiling_constraint")
-local Constraint = tiling_constraint.Constraint
+local SizeHint = require("tiling.size_hint").SizeHint
 
 local GAP = 4
 
@@ -19,14 +18,14 @@ local SplitMode = {
 
 ---@class ChildContainer
 ---@operator call: ChildContainer
----@field constraint Constraint
+---@field size_hint SizeHint
 ---@field container Container
 local ChildContainer = class("ChildContainer")
 
----@param constraint Constraint
+---@param size_hint SizeHint
 ---@param container Container
-function ChildContainer:__init(constraint, container)
-	self.constraint = constraint
+function ChildContainer:__init(size_hint, container)
+	self.size_hint = size_hint
 	self.container = container
 end
 
@@ -101,16 +100,16 @@ function Container:split(new_win)
 	assert(#self.children == 0)
 	local curr_win = assert(self.win)
 	self.win = nil
-	local new_1 = self:add_child(Constraint())
-	local new_2 = self:add_child(Constraint())
+	local new_1 = self:add_child(SizeHint())
+	local new_2 = self:add_child(SizeHint())
 	new_1:set_window(curr_win)
 	new_2:set_window(new_win)
 	return new_1, new_2
 end
 
----@param constraint Constraint
+---@param size_hint SizeHint
 ---@return Container
-function Container:add_child(constraint)
+function Container:add_child(size_hint)
 	assert(not self.win)
 	local new_split_mode = (
 		self.split_mode == SplitMode.HORIZ and SplitMode.VERT
@@ -118,7 +117,7 @@ function Container:add_child(constraint)
 		or SplitMode.LONG_SIDE
 	)
 	local new_container = Container(self, new_split_mode)
-	local child = ChildContainer(constraint, new_container)
+	local child = ChildContainer(size_hint, new_container)
 	table.insert(self.children, child)
 	self:recalc()
 	return new_container
@@ -156,14 +155,14 @@ function Container:recalc()
 	local total_avail_len = total_len - GAP * (n_children - 1)
 	local total_min_len = 0
 	local total_req_len = 0
-	local n_no_constraint = 0
+	local n_no_hint = 0
 
 	for _, child in ipairs(self.children) do
-		local cons = child.constraint
-		local min_len = cons.min_len
-		local req_len = cons:req_len(total_avail_len)
+		local size_hint = child.size_hint
+		local min_len = size_hint.min_len
+		local req_len = size_hint:req_len(total_avail_len)
 		if req_len == nil then
-			n_no_constraint = n_no_constraint + 1
+			n_no_hint = n_no_hint + 1
 			req_len = 0
 		end
 		total_min_len = total_min_len + min_len
@@ -177,8 +176,8 @@ function Container:recalc()
 		-- not enough len for even minimum?
 		local k = total_avail_len / total_min_len
 		for _, child in ipairs(self.children) do
-			local cons = child.constraint
-			local min_len = cons.min_len
+			local size_hint = child.size_hint
+			local min_len = size_hint.min_len
 			table.insert(lengths, min_len * k)
 		end
 
@@ -190,9 +189,9 @@ function Container:recalc()
 		local non_min_supply = total_avail_len - total_min_len
 		local k = non_min_supply / non_min_demand
 		for _, child in ipairs(self.children) do
-			local cons = child.constraint
-			local min_len = cons.min_len
-			local req_len = cons:req_len(total_avail_len)
+			local size_hint = child.size_hint
+			local min_len = size_hint.min_len
+			local req_len = size_hint:req_len(total_avail_len)
 			if req_len == nil then
 				req_len = min_len
 			end
@@ -203,24 +202,24 @@ function Container:recalc()
 		-- enough for requested lengths, and possibly even "and then some";
 		local spare_len = total_avail_len - total_req_len
 
-		if n_no_constraint > 0 then
+		if n_no_hint > 0 then
 			-- given everyone their requested length,
 			-- filling the spare with those that did NOT specify ratio or absolute
 			for _, child in ipairs(self.children) do
-				local cons = child.constraint
-				local min_len = cons.min_len
-				local req_len = cons:req_len(total_avail_len)
+				local size_hint = child.size_hint
+				local min_len = size_hint.min_len
+				local req_len = size_hint:req_len(total_avail_len)
 				if req_len == nil then
-					req_len = min_len + spare_len / n_no_constraint
+					req_len = min_len + spare_len / n_no_hint
 				end
 				table.insert(lengths, req_len)
 			end
 		else
 			-- if there are no such children, give the rest to everyone equally.
 			for _, child in ipairs(self.children) do
-				local cons = child.constraint
-				local min_len = cons.min_len
-				local req_len = cons:req_len(total_avail_len)
+				local size_hint = child.size_hint
+				local min_len = size_hint.min_len
+				local req_len = size_hint:req_len(total_avail_len)
 				if req_len == nil then
 					req_len = min_len
 				end
