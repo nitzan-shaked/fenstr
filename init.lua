@@ -9,10 +9,6 @@ local KBD_WIN_MOVE			= {"ctrl", "cmd"}
 local KBD_WIN_RESIZE		= {"ctrl", "alt"}
 local KBD_DRAG_LIMIT_AXIS	= {"shift"}
 
---[[ MAIN ]]
-
-hs.console.clearConsole()
-
 --[[ RELOAD ]]
 
 local reload = require("reload")
@@ -78,3 +74,37 @@ drag.set_kbd_mods(
 	KBD_WIN_RESIZE,
 	KBD_DRAG_LIMIT_AXIS
 )
+
+--[[ TILING ]]
+--[[
+local hsu = require("hammerspoon_utils")
+hsu.open_debug_console()
+
+local Rect = require("geom.rect")
+
+local tiling_constraint = require("tiling.tiling_constraint")
+local Constraint = tiling_constraint.Constraint
+local ConstraintRatio = tiling_constraint.ConstraintRatio
+
+local tiling_layout = require("tiling.tiling_layout")
+local SplitMode = tiling_layout.SplitMode
+local Container = tiling_layout.Container
+
+local main = Container(nil, SplitMode.LONG_SIDE)
+main:set_rect(Rect(hs.screen.mainScreen():frame()))
+
+local left = main:add_child(ConstraintRatio(0.5))
+local middle = main:add_child(Constraint())
+local right = main:add_child(Constraint())
+
+local i = 0
+for _, w in ipairs(hs.window.visibleWindows()) do
+	if w:application():name() == "iTerm2" then
+		i = i + 1
+		if i == 1 then left:set_window(w)
+		elseif i == 2 then middle:set_window(w)
+		elseif i == 3 then right:set_window(w)
+		end
+	end
+end
+--]]

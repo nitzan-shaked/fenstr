@@ -3,11 +3,6 @@ local Rect = require("geom.rect")
 local Size = require("geom.size")
 local class = require("utils.class")
 
-local tiling_constraint = require("tiling.tiling_constraint")
-local Constraint = tiling_constraint.Constraint
-local ConstraintAbsolute = tiling_constraint.ConstraintAbsolute
-local ConstraintRatio = tiling_constraint.ConstraintRatio
-
 --[[ LOGIC ]]
 
 ---@enum SplitMode
@@ -35,6 +30,7 @@ end
 ---@field parent Container?
 ---@field rect Rect
 ---@field split_mode SplitMode
+---@field win Window?
 ---@field children ChildContainer[]
 local Container = class("Container")
 
@@ -42,9 +38,10 @@ local Container = class("Container")
 ---@param split_mode SplitMode
 function Container:__init(parent, split_mode)
 	self.parent = parent
-	self.split_mode = split_mode
-	self.children = {}
 	self.rect = nil
+	self.split_mode = split_mode
+	self.win = nil
+	self.children = {}
 end
 
 function Container:delete()
@@ -74,9 +71,17 @@ function Container:set_rect(rect)
 	self:recalc()
 end
 
+---@param win Window
+function Container:set_window(win)
+	assert(#self.children == 0)
+	self.win = win
+	self:recalc()
+end
+
 ---@param constraint Constraint
 ---@return Container
 function Container:add_child(constraint)
+	assert(not self.win)
 	local new_split_mode = (
 		self.split_mode == SplitMode.HORIZ and SplitMode.VERT
 		or self.split_mode == SplitMode.VERT  and SplitMode.HORIZ
@@ -105,6 +110,11 @@ function Container:remove_child(container)
 end
 
 function Container:recalc()
+	if self.win then
+		assert(#self.children == 0)
+		self.win:setFrame(self.rect)
+		return
+	end
 	local split_mode = self:resolve_split_mode()
 	local split_dim = split_mode == SplitMode.HORIZ and "x" or "y"
 	local len_dim   = split_mode == SplitMode.HORIZ and "w" or "h"
@@ -190,9 +200,9 @@ function Container:recalc()
 	end
 
 	local total_len_so_far = 0
-	for i, child in pairs(self.children) do
+	for i, child in ipairs(self.children) do
 		local cell_pos = Point(self.rect.top_left)
-		cell_pos[split_dim] = total_len_so_far
+		cell_pos[split_dim] = cell_pos[split_dim] + total_len_so_far
 
 		local curr_len = math.floor(lengths[i])
 		local cell_size = Size(self.rect.size)
@@ -206,25 +216,7 @@ end
 
 --[[ MODULE ]]
 
---return Container
-
----@param c Container
----@param prefix string?
-local function print_container(c, prefix)
-	prefix = prefix or ""
-	print(prefix .. tostring(c.rect.size) .. " " .. c.split_mode)
-	for _, sub_c in pairs(c.children) do
-		print_container(sub_c.container, prefix .. "    ")
-	end
-end
-
-local main = Container(nil, SplitMode.LONG_SIDE)
-main:set_rect(Rect(Point(0, 0), Size(1000, 1000)))
-local l = main:add_child(Constraint())
-l:add_child(Constraint())
-l:add_child(Constraint())
-local r = main:add_child(Constraint())
-r:add_child(Constraint())
-r:add_child(Constraint())
-r:add_child(Constraint())
-print_container(main)
+return {
+	SplitMode=SplitMode,
+	Container=Container,
+}
