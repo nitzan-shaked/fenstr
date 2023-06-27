@@ -3,6 +3,9 @@ local Rect = require("geom.rect")
 local Size = require("geom.size")
 local class = require("utils.class")
 
+local tiling_constraint = require("tiling.tiling_constraint")
+local Constraint = tiling_constraint.Constraint
+
 --[[ LOGIC ]]
 
 ---@enum SplitMode
@@ -76,6 +79,31 @@ function Container:set_window(win)
 	assert(#self.children == 0)
 	self.win = win
 	self:recalc()
+end
+
+---@param new_win Window
+function Container:add_window(new_win)
+	if #self.children > 0 then
+		error("not supported yet")
+	end
+	if self.win then
+		self:set_window(new_win)
+	else
+		self:split(new_win)
+	end
+end
+
+---@param new_win Window
+---@return Container, Container
+function Container:split(new_win)
+	assert(#self.children == 0)
+	local curr_win = assert(self.win)
+	self.win = nil
+	local new_1 = self:add_child(Constraint())
+	local new_2 = self:add_child(Constraint())
+	new_1:set_window(curr_win)
+	new_2:set_window(new_win)
+	return new_1, new_2
 end
 
 ---@param constraint Constraint

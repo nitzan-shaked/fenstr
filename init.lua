@@ -76,35 +76,32 @@ drag.set_kbd_mods(
 )
 
 --[[ TILING ]]
---[[
+---[[
 local hsu = require("hammerspoon_utils")
-hsu.open_debug_console()
+-- hsu.open_debug_console()
 
 local Rect = require("geom.rect")
-
-local tiling_constraint = require("tiling.tiling_constraint")
-local Constraint = tiling_constraint.Constraint
-local ConstraintRatio = tiling_constraint.ConstraintRatio
 
 local tiling_layout = require("tiling.tiling_layout")
 local SplitMode = tiling_layout.SplitMode
 local Container = tiling_layout.Container
 
-local main = Container(nil, SplitMode.LONG_SIDE)
-main:set_rect(Rect(hs.screen.mainScreen():frame()))
-
-local left = main:add_child(ConstraintRatio(0.5))
-local middle = main:add_child(Constraint())
-local right = main:add_child(Constraint())
-
-local i = 0
+local terminal_windows = {}
 for _, w in ipairs(hs.window.visibleWindows()) do
 	if w:application():name() == "iTerm2" then
-		i = i + 1
-		if i == 1 then left:set_window(w)
-		elseif i == 2 then middle:set_window(w)
-		elseif i == 3 then right:set_window(w)
-		end
+		table.insert(terminal_windows, w)
 	end
 end
+
+local main = Container(nil, SplitMode.LONG_SIDE)
+main:set_rect(Rect(hs.screen.mainScreen():frame()))
+main:set_window(terminal_windows[1])
+
+if #terminal_windows > 1 then
+	local l, r = main:split(terminal_windows[2])
+	if #terminal_windows > 2 then
+		local r1, r2 = r:split(terminal_windows[3])
+	end
+end
+
 --]]
