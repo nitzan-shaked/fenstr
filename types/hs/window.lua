@@ -13,10 +13,19 @@ function Window:application() end
 function Window:screen() end
 
 ---@return string
+function Window:title() end
+
+---@return string
+function Window:role() end
+
+---@return string
 function Window:subrole() end
 
 ---@return boolean
 function Window:isStandard() end
+
+---@return boolean
+function Window:isVisible() end
 
 ---@return Geometry
 function Window:frame() end

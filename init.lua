@@ -77,21 +77,68 @@ drag.set_kbd_mods(
 
 --[[ TILING ]]
 --[[
-local terminal_windows = {}
-for _, w in ipairs(hs.window.visibleWindows()) do
-	if w:application():name() == "iTerm2" then
-		table.insert(terminal_windows, w)
-	end
-end
 
--- local LayoutCls = require("tiling.layout_bsp")
--- local LayoutCls = require("tiling.layout_3col")
-local LayoutCls = require("tiling.layout_cols")
-local layout = LayoutCls:for_screen(hs.screen.mainScreen())
+local LayoutCols = require("tiling.layout_cols")
+local layout = LayoutCols:for_screen(hs.screen.mainScreen())
 ---@cast layout LayoutCols
 layout:set_max_cols(3)
 
-for _, w in ipairs(terminal_windows) do
-	layout:add_window(w)
+---@param w Window
+---@return boolean
+local function filter_func(w)
+	if not w then return false end
+	if not w.id then return false end
+	local w_id = w:id()
+	if not w_id then return false end
+	-- local app = w:application()
+	-- assert(app)
+	-- local app_name = app:name()
+	-- assert(app_name)
+	-- if app_name == "" then return false end
+	-- local role = w:role()
+	-- local subrole = w:subrole()
+	return w:isStandard() and w:isVisible()
+end
+
+local filter = hs.window.filter.new(filter_func)
+filter:setCurrentSpace(true)
+
+---@param w Window
+---@param app_name string
+---@param ev_name string
+local function filter_cb_func(w, app_name, ev_name)
+	if ev_name == "windowAllowed" then
+		layout:add_window(w)
+	elseif ev_name == "windowRejected" then
+		local c = layout:find_window(w:id())
+		if c then c:delete() end
+	end
+end
+
+----[[
+filter:subscribe({
+	hs.window.filter.windowAllowed,
+	hs.window.filter.windowRejected,
+	-- hs.window.filter.windowCreated,
+	-- hs.window.filter.windowDestroyed,
+	-- hs.window.filter.windowFullscreened,
+	-- hs.window.filter.windowHidden,
+	-- hs.window.filter.windowInCurrentSpace,
+	-- hs.window.filter.windowMinimized,
+	-- hs.window.filter.windowMoved,
+	-- hs.window.filter.windowNotInCurrentSpace,
+	-- hs.window.filter.windowNotOnScreen,
+	-- hs.window.filter.windowNotVisible,
+	-- hs.window.filter.windowOnScreen,
+	-- hs.window.filter.windowUnfullscreened,
+	-- hs.window.filter.windowUnhidden,
+	-- hs.window.filter.windowUnminimized,
+	-- hs.window.filter.windowVisible,
+}, filter_cb_func)
+
+for _, w in ipairs(hs.window.allWindows()) do
+	if filter:isWindowAllowed(w) and not layout:find_window(w) then
+		layout:add_window(w)
+	end
 end
 --]]

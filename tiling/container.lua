@@ -76,9 +76,15 @@ function Container:set_split_mode(split_mode)
 	self:recalc()
 end
 
----@param win_id integer
+---@param win_id Window | integer
 ---@return Container?
 function Container:find_window(win_id)
+	if type(win_id) == "table" then
+		if not win_id.id then
+			return nil
+		end
+		win_id = win_id:id()
+	end
 	if self._window and self._window:id() == win_id then
 		return self
 	end

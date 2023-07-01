@@ -1,9 +1,8 @@
 
 --[[ STATE ]]
 
-local hammerspoon_app = hs.application.get("org.hammerspoon.Hammerspoon")
-assert(hammerspoon_app)
-local hammerspoon_app_bundle_id = hammerspoon_app:bundleID()
+local hammerspoon_app_bundle_id = "org.hammerspoon.Hammerspoon"
+local hammerspoon_app = assert(hs.application.get(hammerspoon_app_bundle_id))
 
 --[[ LOGIC ]]
 
