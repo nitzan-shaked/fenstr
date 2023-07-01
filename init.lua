@@ -80,6 +80,9 @@ drag.set_kbd_mods(
 -- local hsu = require("hammerspoon_utils")
 -- hsu.open_debug_console()
 
+local SizeHint = require("tiling.size_hint").SizeHint
+local Container = require("tiling.container")
+
 local terminal_windows = {}
 for _, w in ipairs(hs.window.visibleWindows()) do
 	if w:application():name() == "iTerm2" then
@@ -87,16 +90,21 @@ for _, w in ipairs(hs.window.visibleWindows()) do
 	end
 end
 
-local Container = require("tiling.container")
-local prev_container = nil
 local curr_container = Container.for_screen(hs.screen.mainScreen())
 
 for _, w in ipairs(terminal_windows) do
-	if not curr_container.win then
-		curr_container:set_window(w)
-	else
-		prev_container, curr_container = curr_container:split(w)
+	local curr_window = curr_container.window
+	if curr_window then
+		curr_container.window = nil
+		local new_container_1 = Container()
+		local new_container_2 = Container()
+		curr_container.split_mode = "LONG_SIDE"
+		curr_container:add_child(new_container_1, SizeHint(0.5))
+		curr_container:add_child(new_container_2, SizeHint(0.5))
+		new_container_1.window = curr_window
+		new_container_2.window = w
+		curr_container = new_container_2
 	end
+	curr_container.window = w
 end
-
 --]]

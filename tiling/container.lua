@@ -3,8 +3,6 @@ local Rect = require("geom.rect")
 local Size = require("geom.size")
 local class = require("utils.class")
 
-local SizeHint = require("tiling.size_hint").SizeHint
-
 local GAP = 4
 
 --[[ LOGIC ]]
@@ -16,119 +14,92 @@ local SplitMode = {
 	LONG_SIDE="LONG_SIDE",
 }
 
----@class ChildContainer
----@operator call: ChildContainer
----@field size_hint SizeHint
----@field container Container
-local ChildContainer = class("ChildContainer")
-
----@param size_hint SizeHint
----@param container Container
-function ChildContainer:__init(size_hint, container)
-	self.size_hint = size_hint
-	self.container = container
-end
-
 ---@class Container: Class
 ---@operator call: Container
 ---@field parent Container?
 ---@field rect Rect
+---@field window Window
 ---@field split_mode SplitMode
----@field win Window?
----@field children ChildContainer[]
-local Container = class("Container")
+---@field children Container[]
+local Container = class("Container", {
+	props={"rect", "window", "split_mode", "children"},
+})
 
----@param parent Container?
----@param split_mode SplitMode
-function Container:__init(parent, split_mode)
-	self.parent = parent
-	self.rect = nil
-	self.split_mode = split_mode
-	self.win = nil
-	self.children = {}
+function Container:__init()
+	self.parent = nil
+	self._rect = nil
+	self._window = nil
+	self._split_mode = nil
+	self._children_size_hints = {}
+	self._children = {}
 end
 
 function Container:delete()
-	assert(#self.children == 0)
-	for _, child in pairs(self.children) do
-		child.container:delete()
-		child.container = nil
+	assert(#self._children == 0)
+	for _, child in ipairs(self._children) do
+		child:delete()
 	end
+	self._window = nil
+	self._children_size_hints = {}
+	self._children = {}
 	if self.parent then
 		self.parent:remove_child(self)
 		self.parent = nil
 	end
 end
 
+---@return Rect
+function Container:get_rect() return assert(self._rect) end
+
+---@return Window
+function Container:get_window() return self._window end
+
 ---@return SplitMode
-function Container:resolve_split_mode()
-	local split_mode = self.split_mode
-	if split_mode == SplitMode.LONG_SIDE then
-		split_mode = self.rect.w >= self.rect.h and SplitMode.HORIZ or SplitMode.VERT
-	end
-	return split_mode
-end
+function Container:get_split_mode() return assert(self._split_mode) end
+
+---@return Container[]
+function Container:get_children() return self._children end
+
 
 ---@param rect Rect
 function Container:set_rect(rect)
-	self.rect = rect
+	self._rect = rect
 	self:recalc()
 end
 
----@param win Window
-function Container:set_window(win)
-	assert(#self.children == 0)
-	self.win = win
+---@param w Window?
+function Container:set_window(w)
+	assert(#self._children == 0)
+	self._window = w
+	self:refresh()
+end
+
+---@param split_mode SplitMode
+function Container:set_split_mode(split_mode)
+	self._split_mode = split_mode
 	self:recalc()
 end
 
----@param new_win Window
-function Container:add_window(new_win)
-	if #self.children > 0 then
-		error("not supported yet")
-	end
-	if self.win then
-		self:set_window(new_win)
-	else
-		self:split(new_win)
-	end
-end
-
----@param new_win Window
----@return Container, Container
-function Container:split(new_win)
-	assert(#self.children == 0)
-	local curr_win = assert(self.win)
-	self.win = nil
-	local new_1 = self:add_child(SizeHint())
-	local new_2 = self:add_child(SizeHint())
-	new_1:set_window(curr_win)
-	new_2:set_window(new_win)
-	return new_1, new_2
-end
-
+---@param child Container
 ---@param size_hint SizeHint
----@return Container
-function Container:add_child(size_hint)
-	assert(not self.win)
-	local new_split_mode = (
-		self.split_mode == SplitMode.HORIZ and SplitMode.VERT
-		or self.split_mode == SplitMode.VERT  and SplitMode.HORIZ
-		or SplitMode.LONG_SIDE
-	)
-	local new_container = Container(self, new_split_mode)
-	local child = ChildContainer(size_hint, new_container)
-	table.insert(self.children, child)
+function Container:add_child(child, size_hint)
+	assert(child.parent == nil)
+	assert(not self._window)
+	assert(self._split_mode)
+	table.insert(self._children_size_hints, size_hint)
+	table.insert(self._children, child)
+	child.parent = self
 	self:recalc()
-	return new_container
 end
 
----@param container Container
-function Container:remove_child(container)
-	for i, child in ipairs(self.children) do
-		if child.container == container then
-			table.remove(self.children, i)
-			if #self.children == 0 then
+---@param child Container
+function Container:remove_child(child)
+	for i, c in ipairs(self._children) do
+		if c == child then
+			table.remove(self._children_size_hints, i)
+			table.remove(self._children, i)
+			c.parent = nil
+			if #self._children == 0 then
 				self:delete()
 			else
 				self:recalc()
@@ -136,126 +107,107 @@ function Container:remove_child(container)
 			return
 		end
 	end
+	error("child not found")
+end
+
+function Container:refresh()
+	if self._window then
+		self._window:setFrame(self.rect)
+	else
+		for _, child in ipairs(self._children) do
+			child:refresh()
+		end
+	end
+end
+
+---@return string, string
+function Container:resolve_split_mode()
+	local split_mode = self.split_mode
+	local rect = self.rect
+	if split_mode == SplitMode.LONG_SIDE then
+		split_mode = rect.w >= rect.h and SplitMode.HORIZ or SplitMode.VERT
+	end
+	local split_dim = split_mode == SplitMode.HORIZ and "x" or "y"
+	local len_dim   = split_mode == SplitMode.HORIZ and "w" or "h"
+	return split_dim, len_dim
 end
 
 function Container:recalc()
-	local split_mode = self:resolve_split_mode()
-	local split_dim = split_mode == SplitMode.HORIZ and "x" or "y"
-	local len_dim   = split_mode == SplitMode.HORIZ and "w" or "h"
-	local rect = self.rect
-
-	if self.win then
-		assert(#self.children == 0)
-		self.win:setFrame(rect)
+	if self._window then
+		self._window:setFrame(self.rect)
 		return
 	end
 
-	local n_children = #self.children
-	local total_len = rect[len_dim]
-	local total_avail_len = total_len - GAP * (n_children - 1)
-	local total_min_len = 0
-	local total_req_len = 0
-	local n_no_hint = 0
-
-	for _, child in ipairs(self.children) do
-		local size_hint = child.size_hint
-		local min_len = size_hint.min_len
-		local req_len = size_hint:req_len(total_avail_len)
-		if req_len == nil then
-			n_no_hint = n_no_hint + 1
-			req_len = 0
-		end
-		total_min_len = total_min_len + min_len
-		total_req_len = total_req_len + math.max(min_len, req_len)
+	if #self._children == 0 then
+		return
 	end
 
-	---@type integer[]
-	local lengths = {}
+	local rect = self.rect
+	local split_dim, len_dim = self:resolve_split_mode()
 
-	if total_min_len > total_avail_len then
-		-- not enough len for even minimum?
-		local k = total_avail_len / total_min_len
-		for _, child in ipairs(self.children) do
-			local size_hint = child.size_hint
-			local min_len = size_hint.min_len
-			table.insert(lengths, min_len * k)
-		end
-
-	elseif total_req_len > total_avail_len then
-		-- enough for minimum but not enough for requested;
-		-- give the minimum to those that will settle for it,
-		-- and scale the rest.
-		local non_min_demand = total_req_len - total_min_len
-		local non_min_supply = total_avail_len - total_min_len
-		local k = non_min_supply / non_min_demand
-		for _, child in ipairs(self.children) do
-			local size_hint = child.size_hint
-			local min_len = size_hint.min_len
-			local req_len = size_hint:req_len(total_avail_len)
-			if req_len == nil then
-				req_len = min_len
-			end
-			table.insert(lengths, min_len + (req_len - min_len) * k)
-		end
-
-	else
-		-- enough for requested lengths, and possibly even "and then some";
-		local spare_len = total_avail_len - total_req_len
-
-		if n_no_hint > 0 then
-			-- given everyone their requested length,
-			-- filling the spare with those that did NOT specify ratio or absolute
-			for _, child in ipairs(self.children) do
-				local size_hint = child.size_hint
-				local min_len = size_hint.min_len
-				local req_len = size_hint:req_len(total_avail_len)
-				if req_len == nil then
-					req_len = min_len + spare_len / n_no_hint
-				end
-				table.insert(lengths, req_len)
-			end
-		else
-			-- if there are no such children, give the rest to everyone equally.
-			for _, child in ipairs(self.children) do
-				local size_hint = child.size_hint
-				local min_len = size_hint.min_len
-				local req_len = size_hint:req_len(total_avail_len)
-				if req_len == nil then
-					req_len = min_len
-				end
-				req_len = math.max(req_len, min_len)
-				req_len = req_len + spare_len / n_children
-				table.insert(lengths, req_len)
-			end
-		end
-
-	end
-
+	local lengths = self:recalc_lengths()
 	local total_len_so_far = 0
-	for i, child in ipairs(self.children) do
+	for i, child in ipairs(self._children) do
+		local curr_len = math.floor(lengths[i])
+
 		local cell_pos = Point(rect.top_left)
 		cell_pos[split_dim] = cell_pos[split_dim] + total_len_so_far
-
-		local curr_len = math.floor(lengths[i])
 		local cell_size = Size(rect.size)
 		cell_size[len_dim] = curr_len
-
-		child.container:set_rect(Rect(cell_pos, cell_size))
+		child:set_rect(Rect(cell_pos, cell_size))
 
 		total_len_so_far = total_len_so_far + curr_len + GAP
 	end
 end
 
+---@return number[]
+function Container:recalc_lengths()
+	local n_children = #self._children
+	if n_children == 0 then
+		return {}
+	end
+
+	local _, len_dim = self:resolve_split_mode()
+	local total_supply = self.rect[len_dim] - GAP * (n_children - 1)
+
+	---@type number[]
+	local min_lengths = {}
+	---@type number[]
+	local req_lengths = {}
+
+	local total_min_demand = 0
+	local total_demand = 0
+
+	for i, size_hint in ipairs(self._children_size_hints) do
+		local min_len = size_hint.min_len
+		local req_len = math.max(size_hint.fraction * total_supply, min_len)
+
+		min_lengths[i] = min_len
+		req_lengths[i] = req_len
+
+		total_min_demand = total_min_demand + min_len
+		total_demand = total_demand + req_len
+	end
+
+	local not_enough_for_min = total_min_demand > total_supply
+	local arr = not_enough_for_min and min_lengths or req_lengths
+	local k = total_supply / (not_enough_for_min and total_min_demand or total_demand)
+
+	---@type number[]
+	local actual_lengths = {}
+	for i = 1, n_children do
+		actual_lengths[i] = arr[i] * k
+	end
+	return actual_lengths
+end
+
 ---@param screen Screen
 ---@return Container
 function Container.for_screen(screen)
-	local c = Container(nil, SplitMode.LONG_SIDE)
 	local f = Rect(screen:frame())
 	local margin = Size(GAP, GAP)
-	c:set_rect(Rect(
-		f.top_left + margin,
-		f.size - 2 * margin
-	))
+	local c = Container()
+	c.rect = f:with_margins(margin)
 	return c
 end
 
