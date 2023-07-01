@@ -1,24 +1,21 @@
+local SplitMode = require("tiling.split_mode")
+local SizeHint = require("tiling.size_hint")
+
 local Point = require("geom.point")
 local Rect = require("geom.rect")
 local Size = require("geom.size")
+
 local class = require("utils.class")
 
 local GAP = 4
 
 --[[ LOGIC ]]
 
----@enum SplitMode
-local SplitMode = {
-	HORIZ="HORIZ",
-	VERT="VERT",
-	LONG_SIDE="LONG_SIDE",
-}
-
 ---@class Container: Class
 ---@operator call: Container
 ---@field parent Container?
 ---@field rect Rect
----@field window Window
+---@field window Window?
 ---@field split_mode SplitMode
 ---@field children Container[]
 local Container = class("Container", {
@@ -78,6 +75,15 @@ end
 function Container:set_split_mode(split_mode)
 	self._split_mode = split_mode
 	self:recalc()
+end
+
+---@param size_hint SizeHint?
+function Container:wrap_window(size_hint)
+	local w = assert(self._window)
+	local c = Container()
+	self.window = nil
+	self:add_child(c, size_hint or SizeHint(1))
+	c.window = w
 end
 
 ---@param child Container
@@ -203,10 +209,10 @@ end
 
 ---@param screen Screen
 ---@return Container
-function Container.for_screen(screen)
+function Container:for_screen(screen)
 	local f = Rect(screen:frame())
 	local margin = Size(GAP, GAP)
-	local c = Container()
+	local c = self()
 	c.rect = f:with_margins(margin)
 	return c
 end

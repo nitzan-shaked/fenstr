@@ -18,6 +18,4 @@ end
 
 --[[ MODULE ]]
 
-return {
-	SizeHint=SizeHint,
-}
+return SizeHint
