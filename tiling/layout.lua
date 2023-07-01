@@ -11,6 +11,13 @@ local Layout = class("Layout", {base_cls=Container})
 ---@return boolean
 function Layout:add_window(w) return false end
 
+---@param win_id integer
+function Layout:remove_window(win_id)
+    local c = self:find_window(win_id)
+    assert(c)
+    c:delete()
+end
+
 --[[ MODULE ]]
 
 return Layout

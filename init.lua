@@ -76,7 +76,7 @@ drag.set_kbd_mods(
 )
 
 --[[ TILING ]]
----[[
+--[[
 local terminal_windows = {}
 for _, w in ipairs(hs.window.visibleWindows()) do
 	if w:application():name() == "iTerm2" then

@@ -57,7 +57,6 @@ function Container:get_split_mode() return assert(self._split_mode) end
 ---@return Container[]
 function Container:get_children() return self._children end
 
-
 ---@param rect Rect
 function Container:set_rect(rect)
 	self._rect = rect
@@ -75,6 +74,21 @@ end
 function Container:set_split_mode(split_mode)
 	self._split_mode = split_mode
 	self:recalc()
+end
+
+---@param win_id integer
+---@return Container?
+function Container:find_window(win_id)
+	if self._window and self._window:id() == win_id then
+		return self
+	end
+	for _, child in ipairs(self._children) do
+		local c = child:find_window(win_id)
+		if c then
+			return c
+		end
+	end
+	return nil
 end
 
 ---@param size_hint SizeHint?
