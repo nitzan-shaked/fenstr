@@ -32,15 +32,15 @@ function LayoutN:add_window(w)
 		return false
 	end
 
-	if n_children == 0 and not self._window then
+	if n_children == 0 and not self.window then
 		self.window = w
 		return true
 	end
 
-	local new_n_children = self._window and 2 or n_children + 1
+	local new_n_children = self.window and 2 or n_children + 1
 	local new_size_hint = SizeHint(1 / new_n_children)
 
-	if self._window then
+	if self.window then
 		self:wrap_window(new_size_hint)
 	end
 

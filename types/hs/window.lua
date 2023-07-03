@@ -50,10 +50,15 @@ function Window:raise() end
 
 function Window:focus() end
 
+---@module "hs.window.filter"
+local filter
+
 ---@class hs.window
 ---@operator call(integer):Window
 ---@field animationDuration number
-local module = {}
+local module = {
+    filter=filter,
+}
 
 ---@return integer[]
 function module._orderedwinids() end

@@ -78,6 +78,7 @@ drag.set_kbd_mods(
 --[[ TILING ]]
 --[[
 
+local Container = require("tiling.container")
 local LayoutCols = require("tiling.layout_cols")
 local layout = LayoutCols:for_screen(hs.screen.mainScreen())
 ---@cast layout LayoutCols
@@ -137,7 +138,7 @@ filter:subscribe({
 }, filter_cb_func)
 
 for _, w in ipairs(hs.window.allWindows()) do
-	if filter:isWindowAllowed(w) and not layout:find_window(w) then
+	if filter:isWindowAllowed(w) and not Container.of(w) then
 		layout:add_window(w)
 	end
 end

@@ -21,6 +21,8 @@ local GAP = 4
 local Container = class("Container", {
 	props={"rect", "window", "split_mode", "children"},
 })
+---@type table<integer, Container>
+Container._win_id_to_container = {}
 
 function Container:__init()
 	self.parent = nil
@@ -36,7 +38,7 @@ function Container:delete()
 	for _, child in ipairs(self._children) do
 		child:delete()
 	end
-	self._window = nil
+	self.window = nil
 	self._children_size_hints = {}
 	self._children = {}
 	if self.parent then
@@ -66,14 +68,34 @@ end
 ---@param w Window?
 function Container:set_window(w)
 	assert(#self._children == 0)
-	self._window = w
-	self:refresh()
+	local curr_w = self._window
+	if curr_w then
+		Container._win_id_to_container[curr_w:id()] = nil
+		self._window = nil
+	end
+	if w then
+		Container._win_id_to_container[w:id()] = self
+		self._window = w
+		self:refresh()
+	end
 end
 
 ---@param split_mode SplitMode
 function Container:set_split_mode(split_mode)
 	self._split_mode = split_mode
 	self:recalc()
+end
+
+---@param win_id Window | integer
+---@return Container?
+function Container.of(win_id)
+	if type(win_id) == "table" then
+		if not win_id.id then
+			return nil
+		end
+		win_id = win_id:id()
+	end
+	return Container._win_id_to_container[win_id]
 end
 
 ---@param win_id Window | integer
@@ -85,7 +107,7 @@ function Container:find_window(win_id)
 		end
 		win_id = win_id:id()
 	end
-	if self._window and self._window:id() == win_id then
+	if self.window and self.window:id() == win_id then
 		return self
 	end
 	for _, child in ipairs(self._children) do
@@ -99,7 +121,7 @@ end
 
 ---@param size_hint SizeHint?
 function Container:wrap_window(size_hint)
-	local w = assert(self._window)
+	local w = assert(self.window)
 	local c = Container()
 	self.window = nil
 	self:add_child(c, size_hint or SizeHint(1))
@@ -110,7 +132,7 @@ end
 ---@param size_hint SizeHint
 function Container:add_child(child, size_hint)
 	assert(child.parent == nil)
-	assert(not self._window)
+	assert(not self.window)
 	assert(self._split_mode)
 	table.insert(self._children_size_hints, size_hint)
 	table.insert(self._children, child)
@@ -137,8 +159,8 @@ function Container:remove_child(child)
 end
 
 function Container:refresh()
-	if self._window then
-		self._window:setFrame(self.rect)
+	if self.window then
+		self.window:setFrame(self.rect)
 	else
 		for _, child in ipairs(self._children) do
 			child:refresh()
@@ -159,8 +181,8 @@ function Container:resolve_split_mode()
 end
 
 function Container:recalc()
-	if self._window then
-		self._window:setFrame(self.rect)
+	if self.window then
+		self.window:setFrame(self.rect)
 		return
 	end
 
