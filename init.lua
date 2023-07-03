@@ -79,10 +79,12 @@ drag.set_kbd_mods(
 --[[
 
 local Container = require("tiling.container")
-local LayoutCols = require("tiling.layout_cols")
-local layout = LayoutCols:for_screen(hs.screen.mainScreen())
----@cast layout LayoutCols
-layout:set_max_cols(3)
+local LayoutBsp = require("tiling.layout_bsp")
+local layout = LayoutBsp:for_screen(hs.screen.mainScreen())
+-- local LayoutCols = require("tiling.layout_cols")
+-- local layout = LayoutCols:for_screen(hs.screen.mainScreen())
+-- ---@cast layout LayoutCols
+-- layout:set_max_cols(3)
 
 ---@param w Window
 ---@return boolean
