@@ -1,6 +1,4 @@
-local Point = require("geom.point")
 local Size = require("geom.size")
-local Rect = require("geom.rect")
 local TitleBarButtonArea = require("titlebar.title_bar_button_area")
 local class = require("utils.class")
 
