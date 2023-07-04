@@ -100,13 +100,25 @@ end
 ---@param win_id Window | integer
 ---@return Container?
 function Container.of(win_id)
-	if type(win_id) == "table" then
+	if type(win_id) ~= "number" then
+		---@cast win_id Window
 		if not win_id.id then
 			return nil
 		end
 		win_id = win_id:id()
 	end
 	return Container._win_id_to_container[win_id]
+end
+
+---@param show boolean?
+---@return Container?
+function Container:show_resizers(show)
+	for _, canvas in ipairs(self._canvases) do
+		if show then canvas:show() else canvas:hide() end
+	end
+	for _, child in ipairs(self._children) do
+		child:show_resizers(show)
+	end
 end
 
 ---@param win_id Window | integer
@@ -256,7 +268,6 @@ function Container:recalc()
 		curr_pos = curr_pos + split_axis * gap_before_resizer
 		if i < n_children then
 			self._canvases[i]:frame(Rect(curr_pos, resizer_size))
-			self._canvases[i]:show()
 		end
 		curr_pos = curr_pos + split_axis * (RESIZER_THICKNESS + gap_after_resizer)
 	end
