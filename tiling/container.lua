@@ -7,7 +7,13 @@ local Size = require("geom.size")
 
 local class = require("utils.class")
 
-local GAP = 4
+--[[ CONFIG ]]
+
+local GAP = 11
+
+local RESIZER_THICKNESS = 3
+local RESIZER_COLOR = {red=0, green=1, blue=1, alpha=1}
+local RESIZER_HOVER_COLOR = {red=1, green=0, blue=0, alpha=1}
 
 --[[ LOGIC ]]
 
@@ -31,6 +37,7 @@ function Container:__init()
 	self._split_mode = nil
 	self._children_size_hints = {}
 	self._children = {}
+	self._canvases = {}
 end
 
 function Container:delete()
@@ -45,6 +52,10 @@ function Container:delete()
 		self.parent:remove_child(self)
 		self.parent = nil
 	end
+	for _, canvas in ipairs(self._canvases) do
+		canvas:hide()
+	end
+	self._canvases = {}
 end
 
 ---@return Rect
@@ -128,6 +139,32 @@ function Container:wrap_window(size_hint)
 	c.window = w
 end
 
+---@return Canvas
+function Container:new_resizer()
+	local canvas = hs.canvas.new({})
+	canvas:appendElements({
+		type="rectangle",
+		action="fill",
+		fillColor=RESIZER_COLOR,
+		trackMouseEnterExit=true,
+	})
+
+	---@param canvas Canvas
+	---@param ev_type string
+	---@param elem_id integer | string
+	---@param x number
+	---@param y number
+	local function mouse_callback(canvas, ev_type, elem_id, x, y)
+		if ev_type == "mouseEnter" then
+			canvas[elem_id].fillColor = RESIZER_HOVER_COLOR
+		elseif ev_type == "mouseExit" then
+			canvas[elem_id].fillColor = RESIZER_COLOR
+		end
+	end
+	canvas:mouseCallback(mouse_callback)
+	return canvas
+end
+
 ---@param child Container
 ---@param size_hint SizeHint
 function Container:add_child(child, size_hint)
@@ -136,6 +173,9 @@ function Container:add_child(child, size_hint)
 	assert(self._split_mode)
 	table.insert(self._children_size_hints, size_hint)
 	table.insert(self._children, child)
+	if #self._children > 1 then
+		table.insert(self._canvases, self:new_resizer())
+	end
 	child.parent = self
 	self:recalc()
 end
@@ -146,6 +186,10 @@ function Container:remove_child(child)
 		if c == child then
 			table.remove(self._children_size_hints, i)
 			table.remove(self._children, i)
+			if #self._canvases > 0 then
+				local canvas = table.remove(self._canvases)
+				canvas:hide()
+			end
 			c.parent = nil
 			if #self._children == 0 then
 				self:delete()
@@ -168,16 +212,16 @@ function Container:refresh()
 	end
 end
 
----@return string, string
+---@return number, number
 function Container:resolve_split_mode()
 	local split_mode = self.split_mode
-	local rect = self.rect
 	if split_mode == SplitMode.LONG_SIDE then
+		local rect = self.rect
 		split_mode = rect.w >= rect.h and SplitMode.HORIZ or SplitMode.VERT
 	end
-	local split_dim = split_mode == SplitMode.HORIZ and "x" or "y"
-	local len_dim   = split_mode == SplitMode.HORIZ and "w" or "h"
-	return split_dim, len_dim
+	local split_axis_number = split_mode == SplitMode.HORIZ and 1 or 2
+	local other_axis_number = 3 - split_axis_number
+	return split_axis_number, other_axis_number
 end
 
 function Container:recalc()
@@ -186,25 +230,35 @@ function Container:recalc()
 		return
 	end
 
-	if #self._children == 0 then
+	local n_children = #self._children
+	if n_children == 0 then
 		return
 	end
 
-	local rect = self.rect
-	local split_dim, len_dim = self:resolve_split_mode()
+	local split_axis_number = self:resolve_split_mode()
+	local split_axis = Point:axis(split_axis_number)
+	local size_axis_name = Size:axis_name(split_axis_number)
+
+	local gap_before_resizer = math.floor(GAP - RESIZER_THICKNESS) / 2
+	local gap_after_resizer = GAP - (gap_before_resizer + RESIZER_THICKNESS)
+	local resizer_size = Size(self.rect.size)
+	resizer_size[size_axis_name] = RESIZER_THICKNESS
+	local curr_cell_size = Size(self.rect.size)
 
 	local lengths = self:recalc_lengths()
-	local total_len_so_far = 0
+	local curr_pos = Point(self.rect.top_left)
 	for i, child in ipairs(self._children) do
 		local curr_len = math.floor(lengths[i])
+		curr_cell_size[size_axis_name] = curr_len
+		child:set_rect(Rect(curr_pos, curr_cell_size))
+		curr_pos = curr_pos + split_axis * curr_len
 
-		local cell_pos = Point(rect.top_left)
-		cell_pos[split_dim] = cell_pos[split_dim] + total_len_so_far
-		local cell_size = Size(rect.size)
-		cell_size[len_dim] = curr_len
-		child:set_rect(Rect(cell_pos, cell_size))
-
-		total_len_so_far = total_len_so_far + curr_len + GAP
+		curr_pos = curr_pos + split_axis * gap_before_resizer
+		if i < n_children then
+			self._canvases[i]:frame(Rect(curr_pos, resizer_size))
+			self._canvases[i]:show()
+		end
+		curr_pos = curr_pos + split_axis * (RESIZER_THICKNESS + gap_after_resizer)
 	end
 end
 
@@ -215,8 +269,9 @@ function Container:recalc_lengths()
 		return {}
 	end
 
-	local _, len_dim = self:resolve_split_mode()
-	local total_supply = self.rect[len_dim] - GAP * (n_children - 1)
+	local split_axis_number = self:resolve_split_mode()
+	local size_axis_name = Size:axis_name(split_axis_number)
+	local total_supply = self.rect[size_axis_name] - GAP * (n_children - 1)
 
 	---@type number[]
 	local min_lengths = {}

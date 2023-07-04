@@ -76,11 +76,12 @@ drag.set_kbd_mods(
 )
 
 --[[ TILING ]]
---[[
+---[[
 
 local Container = require("tiling.container")
 local LayoutBsp = require("tiling.layout_bsp")
 local layout = LayoutBsp:for_screen(hs.screen.mainScreen())
+---@cast layout LayoutBsp
 -- local LayoutCols = require("tiling.layout_cols")
 -- local layout = LayoutCols:for_screen(hs.screen.mainScreen())
 -- ---@cast layout LayoutCols

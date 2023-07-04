@@ -16,7 +16,7 @@ function Canvas:level() end
 ---@return nil
 function Canvas:level(level) end
 
----@return Geometry
+---@return Geometry | Rect
 function Canvas:frame() end
 
 ---@param frame Geometry | Rect
