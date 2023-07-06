@@ -10,30 +10,56 @@ local class = require("utils.class")
 ---@operator call: LayoutBsp
 local LayoutBsp = class("LayoutBsp", {base_cls=Layout})
 
-function LayoutBsp:__init()
-	Layout.__init(self)
-	self._curr_container = self
-end
-
 ---@param w Window
 ---@return boolean
 function LayoutBsp:add_window(w)
-	local curr_win = self._curr_container.window
-	if not curr_win then
-		self._curr_container.window = w
-		return true
+	---@type Container
+	local parent = self
+	while true do
+		local parent_n_children = #parent._children
+		local new_size_hint = SizeHint(0.5)
+
+		if parent_n_children == 0 and parent._window then
+			parent:wrap_window()
+			parent._children_size_hints[1] = new_size_hint
+			local new_container = Container()
+			parent:add_child(new_container, new_size_hint)
+			new_container:set_window(w)
+			return true
+		end
+
+		if parent_n_children == 0 then
+			parent:set_window(w)
+			return true
+		end
+
+		if parent_n_children == 1 then
+			parent._children_size_hints[1] = new_size_hint
+			local new_container = Container()
+			parent:add_child(new_container, new_size_hint)
+			new_container:set_window(w)
+			return true
+		end
+
+		assert(parent_n_children == 2)
+		parent = parent._children[2]
 	end
+end
 
-	local new_size_hint = SizeHint(0.5)
-
-	self._curr_container:wrap_window(new_size_hint)
-
-	local new_container = Container()
-	self._curr_container:add_child(new_container, new_size_hint)
-	new_container.window = w
-
-	self._curr_container = new_container
-	return true
+---@param w Window
+function LayoutBsp:remove_window(w)
+	local c = Container.of(w)
+	if c == nil then
+		return
+	end
+	c:delete()
+	if #self._children == 1 then
+		self:unwrap()
+	else
+		for _, child in ipairs(self._children) do
+			child:unwrap()
+		end
+	end
 end
 
 --[[ MODULE ]]

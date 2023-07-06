@@ -9,14 +9,13 @@ local Layout = class("Layout", {base_cls=Container})
 
 ---@param w Window
 ---@return boolean
-function Layout:add_window(w) return false end
+function Layout:add_window(w)
+	error("must implement in subclass")
+end
 
 ---@param w Window
 function Layout:remove_window(w)
-    local c = self:find_window(w)
-    if c then
-        c:delete()
-    end
+	error("must implement in subclass")
 end
 
 --[[ MODULE ]]
