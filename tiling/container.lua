@@ -25,19 +25,20 @@ local RESIZER_HOVER_COLOR = {red=1, green=0, blue=0, alpha=1}
 ---@field split_mode SplitMode
 ---@field children Container[]
 local Container = class("Container", {
-	props={"rect", "window", "split_mode", "children"},
+	props={"parent", "rect", "window", "split_mode", "children"},
 })
 ---@type table<integer, Container>
 Container._win_id_to_container = {}
 
 function Container:__init()
-	self.parent = nil
-	self._rect = nil
+	self._parent = nil
+	self._rect = Rect(Point(0, 0), Size(0, 0))
 	self._window = nil
-	self._split_mode = nil
+	self._rotate = 0
+	self._split_mode = SplitMode.LONG_SIDE
 	self._children_size_hints = {}
 	self._children = {}
-	self._canvases = {}
+	self._resizer_canvases = {}
 end
 
 function Container:delete()
@@ -45,41 +46,47 @@ function Container:delete()
 	for _, child in ipairs(self._children) do
 		child:delete()
 	end
-	self.window = nil
+	self:set_window(nil)
 	self._children_size_hints = {}
 	self._children = {}
-	if self.parent then
-		self.parent:remove_child(self)
-		self.parent = nil
+	if self._parent then
+		self._parent:remove_child(self)
+		self._parent = nil
 	end
-	for _, canvas in ipairs(self._canvases) do
+	for _, canvas in ipairs(self._resizer_canvases) do
 		canvas:hide()
 	end
-	self._canvases = {}
+	self._resizer_canvases = {}
 end
 
+---@return Container?
+function Container:get_parent() return self._parent end
+
 ---@return Rect
-function Container:get_rect() return assert(self._rect) end
-
----@return Window
-function Container:get_window() return self._window end
-
----@return SplitMode
-function Container:get_split_mode() return assert(self._split_mode) end
-
----@return Container[]
-function Container:get_children() return self._children end
+function Container:get_rect() return self._rect end
 
 ---@param rect Rect
 function Container:set_rect(rect)
+	if rect == self._rect then
+		return
+	end
 	self._rect = rect
 	self:recalc()
 end
+
+---@return Window
+function Container:get_window() return self._window end
 
 ---@param w Window?
 function Container:set_window(w)
 	assert(#self._children == 0)
 	local curr_w = self._window
+	if (
+		(curr_w == nil and w == nil) or
+		(curr_w ~= nil and w ~= nil and curr_w:id() == w:id())
+	) then
+		return
+	end
 	if curr_w then
 		Container._win_id_to_container[curr_w:id()] = nil
 		self._window = nil
@@ -87,14 +94,83 @@ function Container:set_window(w)
 	if w then
 		Container._win_id_to_container[w:id()] = self
 		self._window = w
-		self:refresh()
+		self:redraw()
 	end
+end
+
+---@return SplitMode
+function Container:get_split_mode() return self._split_mode end
+
+---@return number, number
+function Container:resolve_split_mode()
+	local split_mode = self._split_mode
+	if split_mode == SplitMode.LONG_SIDE then
+		local rect = self._rect
+		split_mode = rect.w >= rect.h and SplitMode.HORIZ or SplitMode.VERT
+	elseif split_mode == SplitMode.SHORT_SIDE then
+		local rect = self._rect
+		split_mode = rect.w <= rect.h and SplitMode.HORIZ or SplitMode.VERT
+	end
+	local split_axis_number = split_mode == SplitMode.HORIZ and 1 or 2
+	local other_axis_number = 3 - split_axis_number
+	return split_axis_number, other_axis_number
 end
 
 ---@param split_mode SplitMode
 function Container:set_split_mode(split_mode)
+	if split_mode == self._split_mode then
+		return
+	end
 	self._split_mode = split_mode
 	self:recalc()
+end
+
+---@return Container[]
+function Container:get_children() return self._children end
+
+---@param child_to_add Container
+---@param size_hint SizeHint
+function Container:add_child(child_to_add, size_hint)
+	assert(child_to_add._parent == nil)
+	assert(not self._window)
+	if #self._children > 0 then
+		table.insert(self._resizer_canvases, self:new_resizer())
+	end
+	table.insert(self._children_size_hints, size_hint)
+	table.insert(self._children, child_to_add)
+	child_to_add._parent = self
+	self:recalc()
+end
+
+---@param child_to_remove Container
+function Container:remove_child(child_to_remove)
+	for i, child in ipairs(self._children) do
+		if child == child_to_remove then
+			if #self._resizer_canvases > 0 then
+				local canvas = table.remove(self._resizer_canvases)
+				canvas:hide()
+			end
+			table.remove(self._children_size_hints, i)
+			table.remove(self._children, i)
+			child._parent = nil
+			if #self._children == 0 then
+				self:delete()
+			else
+				self:recalc()
+			end
+			return
+		end
+	end
+	error("child not found")
+end
+
+---@param size_hint SizeHint?
+function Container:wrap_window(size_hint)
+	local w = assert(self._window)
+	local new_child = Container()
+	self:set_window(nil)
+	self:add_child(new_child, size_hint or SizeHint(1))
+	new_child:set_window(w)
 end
 
 ---@param win_id Window | integer
@@ -110,45 +186,20 @@ function Container.of(win_id)
 	return Container._win_id_to_container[win_id]
 end
 
----@param show boolean?
+---@param w Window | integer
 ---@return Container?
-function Container:show_resizers(show)
-	for _, canvas in ipairs(self._canvases) do
-		if show then canvas:show() else canvas:hide() end
-	end
-	for _, child in ipairs(self._children) do
-		child:show_resizers(show)
-	end
-end
-
----@param win_id Window | integer
----@return Container?
-function Container:find_window(win_id)
-	if type(win_id) == "table" then
-		if not win_id.id then
+function Container:find_window(w)
+	local c = Container.of(w)
+	local c_ancestor = c
+	while true do
+		if c_ancestor == nil then
 			return nil
 		end
-		win_id = win_id:id()
-	end
-	if self.window and self.window:id() == win_id then
-		return self
-	end
-	for _, child in ipairs(self._children) do
-		local c = child:find_window(win_id)
-		if c then
+		if c_ancestor == self then
 			return c
 		end
+		c_ancestor = c_ancestor.parent
 	end
-	return nil
-end
-
----@param size_hint SizeHint?
-function Container:wrap_window(size_hint)
-	local w = assert(self.window)
-	local c = Container()
-	self.window = nil
-	self:add_child(c, size_hint or SizeHint(1))
-	c.window = w
 end
 
 ---@return Canvas
@@ -161,84 +212,46 @@ function Container:new_resizer()
 		trackMouseEnterExit=true,
 	})
 
-	---@param canvas Canvas
+	---@param ev_canvas Canvas
 	---@param ev_type string
 	---@param elem_id integer | string
 	---@param x number
 	---@param y number
-	local function mouse_callback(canvas, ev_type, elem_id, x, y)
+	local function mouse_callback(ev_canvas, ev_type, elem_id, x, y)
 		if ev_type == "mouseEnter" then
-			canvas[elem_id].fillColor = RESIZER_HOVER_COLOR
+			ev_canvas[elem_id].fillColor = RESIZER_HOVER_COLOR
 		elseif ev_type == "mouseExit" then
-			canvas[elem_id].fillColor = RESIZER_COLOR
+			ev_canvas[elem_id].fillColor = RESIZER_COLOR
 		end
 	end
 	canvas:mouseCallback(mouse_callback)
 	return canvas
 end
 
----@param child Container
----@param size_hint SizeHint
-function Container:add_child(child, size_hint)
-	assert(child.parent == nil)
-	assert(not self.window)
-	assert(self._split_mode)
-	table.insert(self._children_size_hints, size_hint)
-	table.insert(self._children, child)
-	if #self._children > 1 then
-		table.insert(self._canvases, self:new_resizer())
+---@param show boolean?
+---@return Container?
+function Container:show_resizers(show)
+	for _, canvas in ipairs(self._resizer_canvases) do
+		if show then canvas:show() else canvas:hide() end
 	end
-	child.parent = self
-	self:recalc()
+	for _, child in ipairs(self._children) do
+		child:show_resizers(show)
+	end
 end
 
----@param child Container
-function Container:remove_child(child)
-	for i, c in ipairs(self._children) do
-		if c == child then
-			table.remove(self._children_size_hints, i)
-			table.remove(self._children, i)
-			if #self._canvases > 0 then
-				local canvas = table.remove(self._canvases)
-				canvas:hide()
-			end
-			c.parent = nil
-			if #self._children == 0 then
-				self:delete()
-			else
-				self:recalc()
-			end
-			return
-		end
-	end
-	error("child not found")
-end
-
-function Container:refresh()
-	if self.window then
-		self.window:setFrame(self.rect)
+function Container:redraw()
+	if self._window then
+		self._window:setFrame(self._rect)
 	else
 		for _, child in ipairs(self._children) do
-			child:refresh()
+			child:redraw()
 		end
 	end
-end
-
----@return number, number
-function Container:resolve_split_mode()
-	local split_mode = self.split_mode
-	if split_mode == SplitMode.LONG_SIDE then
-		local rect = self.rect
-		split_mode = rect.w >= rect.h and SplitMode.HORIZ or SplitMode.VERT
-	end
-	local split_axis_number = split_mode == SplitMode.HORIZ and 1 or 2
-	local other_axis_number = 3 - split_axis_number
-	return split_axis_number, other_axis_number
 end
 
 function Container:recalc()
-	if self.window then
-		self.window:setFrame(self.rect)
+	if self._window then
+		self._window:setFrame(self._rect)
 		return
 	end
 
@@ -253,12 +266,12 @@ function Container:recalc()
 
 	local gap_before_resizer = math.floor(GAP - RESIZER_THICKNESS) / 2
 	local gap_after_resizer = GAP - (gap_before_resizer + RESIZER_THICKNESS)
-	local resizer_size = Size(self.rect.size)
+	local resizer_size = Size(self._rect.size)
 	resizer_size[size_axis_name] = RESIZER_THICKNESS
-	local curr_cell_size = Size(self.rect.size)
+	local curr_cell_size = Size(self._rect.size)
 
 	local lengths = self:recalc_lengths()
-	local curr_pos = Point(self.rect.top_left)
+	local curr_pos = Point(self._rect.top_left)
 	for i, child in ipairs(self._children) do
 		local curr_len = math.floor(lengths[i])
 		curr_cell_size[size_axis_name] = curr_len
@@ -267,7 +280,7 @@ function Container:recalc()
 
 		curr_pos = curr_pos + split_axis * gap_before_resizer
 		if i < n_children then
-			self._canvases[i]:frame(Rect(curr_pos, resizer_size))
+			self._resizer_canvases[i]:frame(Rect(curr_pos, resizer_size))
 		end
 		curr_pos = curr_pos + split_axis * (RESIZER_THICKNESS + gap_after_resizer)
 	end
@@ -282,7 +295,7 @@ function Container:recalc_lengths()
 
 	local split_axis_number = self:resolve_split_mode()
 	local size_axis_name = Size:axis_name(split_axis_number)
-	local total_supply = self.rect[size_axis_name] - GAP * (n_children - 1)
+	local total_supply = self._rect[size_axis_name] - GAP * (n_children - 1)
 
 	---@type number[]
 	local min_lengths = {}
@@ -324,8 +337,6 @@ function Container:for_screen(screen)
 	c.rect = f:with_margins(margin)
 	return c
 end
-
-Container.SplitMode = SplitMode
 
 --[[ MODULE ]]
 

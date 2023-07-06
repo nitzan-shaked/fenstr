@@ -1,5 +1,4 @@
 local SizeHint = require("tiling.size_hint")
-local SplitMode = require("tiling.split_mode")
 local Container = require("tiling.container")
 local Layout = require("tiling.layout")
 local LayoutN = require("tiling.layout_n")
@@ -11,11 +10,6 @@ local class = require("utils.class")
 ---@class LayoutCols: Layout
 ---@operator call: LayoutCols
 local LayoutCols = class("LayoutCols", {base_cls=Layout})
-
-function LayoutCols:__init()
-	Layout.__init(self)
-	self.split_mode = SplitMode.LONG_SIDE
-end
 
 ---@param max_cols integer
 function LayoutCols:set_max_cols(max_cols)

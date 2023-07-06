@@ -1,5 +1,4 @@
 local SizeHint = require("tiling.size_hint")
-local SplitMode = require("tiling.split_mode")
 local Container = require("tiling.container")
 local Layout = require("tiling.layout")
 
@@ -27,7 +26,6 @@ function LayoutBsp:add_window(w)
 
 	local new_size_hint = SizeHint(0.5)
 
-	self._curr_container.split_mode = SplitMode.LONG_SIDE
 	self._curr_container:wrap_window(new_size_hint)
 
 	local new_container = Container()

@@ -76,7 +76,7 @@ drag.set_kbd_mods(
 )
 
 --[[ TILING ]]
---[[
+---[[
 
 local Container = require("tiling.container")
 local LayoutBsp = require("tiling.layout_bsp")
@@ -114,8 +114,7 @@ local function filter_cb_func(w, app_name, ev_name)
 	if ev_name == "windowAllowed" then
 		layout:add_window(w)
 	elseif ev_name == "windowRejected" then
-		local c = layout:find_window(w:id())
-		if c then c:delete() end
+		layout:remove_window(w)
 	end
 end
 
