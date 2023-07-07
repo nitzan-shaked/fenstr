@@ -1,3 +1,4 @@
+local Container = require("tiling.container")
 local PolicyBsp = require("tiling.policy_bsp")
 local class = require("utils.class")
 
@@ -22,17 +23,6 @@ local screen_id_space_id_to_policy = {}
 
 local PolicyManager = class("PolicyManager")
 
----@param w Window
----@return boolean
-function PolicyManager.add_window(w)
-	return PolicyManager.policy_for_window(w):add_window(w)
-end
-
----@param w Window
-function PolicyManager.remove_window(w)
-	PolicyManager.policy_for_window(w):remove_window(w)
-end
-
 ---@param f PolicyFactory
 function PolicyManager.set_policy_factory(f)
 	policy_factory = f
@@ -40,7 +30,7 @@ end
 
 ---@return Policy
 function PolicyManager.current_policy()
-	return PolicyManager.policy_for_screen(hs.screen("Main"))
+	return PolicyManager.policy_for_screen(hs.screen.mainScreen())
 end
 
 ---@param w Window
@@ -74,6 +64,21 @@ function PolicyManager.policy_for_screen_and_space(screen, space_id)
 		s[space_id] = policy
 	end
 	return policy
+end
+
+---@param w Window
+function PolicyManager.on_window_allowed(w)
+	PolicyManager.policy_for_window(w):on_window_allowed(w)
+end
+
+---@param w Window
+function PolicyManager.on_window_rejected(w)
+	PolicyManager.policy_for_window(w):on_window_rejected(w)
+end
+
+---@param w Window
+function PolicyManager.on_window_moved(w)
+	PolicyManager.policy_for_window(w):on_window_moved(w)
 end
 
 --[[ MODULE ]]

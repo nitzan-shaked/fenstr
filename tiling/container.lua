@@ -101,6 +101,17 @@ function Container:set_window(w)
 	end
 end
 
+---@param w Window
+---@return boolean
+function Container:has_window(w)
+	local c = Container.of(w)
+	while true do
+		if c == nil then return false end
+		if c == self then return true end
+		c = c.parent
+	end
+end
+
 ---@param child_to_add Container
 ---@param size_hint SizeHint
 function Container:add_child(child_to_add, size_hint)

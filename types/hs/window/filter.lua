@@ -17,7 +17,8 @@ function Filter:isWindowAllowed(w) end
 ---@alias SubscribeCallback fun(w: Window, app_name: string, ev_name: string)
 ---@param events string | string[]
 ---@param callbacks SubscribeCallback | SubscribeCallback[]
-function Filter:subscribe(events, callbacks) end
+---@param immediate boolean?
+function Filter:subscribe(events, callbacks, immediate) end
 
 ---@class hs.window.filter
 local module = {

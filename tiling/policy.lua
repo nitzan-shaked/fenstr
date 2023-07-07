@@ -18,14 +18,36 @@ function Policy:__init(screen, space_id)
 end
 
 ---@param w Window
----@return boolean
-function Policy:add_window(w)
-	error("must implement in subclass")
+function Policy:has_window(w)
+	return self.top_container:has_window(w)
 end
 
 ---@param w Window
-function Policy:remove_window(w)
-	error("must implement in subclass")
+---@return boolean
+function Policy:add_window(w) error("must implement in subclass") end
+
+---@param w Window
+function Policy:remove_window(w) error("must implement in subclass") end
+
+---@param w Window
+function Policy:on_window_allowed(w)
+	if not self:has_window(w) then
+		self:add_window(w)
+	end
+end
+
+---@param w Window
+function Policy:on_window_rejected(w)
+	if self:has_window(w) then
+		self:remove_window(w)
+	end
+end
+
+---@param w Window
+function Policy:on_window_moved(w)
+	local c = Container.of(w)
+	if c == nil then return end
+	w:setFrame(c._rect)
 end
 
 --[[ MODULE ]]

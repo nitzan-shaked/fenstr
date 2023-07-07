@@ -99,45 +99,30 @@ local function window_filter_func(w)
 end
 
 local window_filter = hs.window.filter.new(window_filter_func)
-window_filter:setCurrentSpace(true)
 
 ---@param w Window
 ---@param app_name string
 ---@param ev_name string
 local function filter_cb_func(w, app_name, ev_name)
+	-- print(w:id(), " ", ev_name)
 	if ev_name == "windowAllowed" then
-		PolicyManager.add_window(w)
+		PolicyManager.on_window_allowed(w)
 	elseif ev_name == "windowRejected" then
-		PolicyManager.remove_window(w)
+		PolicyManager.on_window_rejected(w)
+
+	elseif ev_name == "windowMoved" then
+		PolicyManager.on_window_moved(w)
+
 	end
+
 end
 
 ----[[
 window_filter:subscribe({
 	hs.window.filter.windowAllowed,
 	hs.window.filter.windowRejected,
-	-- hs.window.filter.windowCreated,
-	-- hs.window.filter.windowDestroyed,
-	-- hs.window.filter.windowFullscreened,
-	-- hs.window.filter.windowHidden,
-	-- hs.window.filter.windowInCurrentSpace,
-	-- hs.window.filter.windowMinimized,
-	-- hs.window.filter.windowMoved,
-	-- hs.window.filter.windowNotInCurrentSpace,
-	-- hs.window.filter.windowNotOnScreen,
-	-- hs.window.filter.windowNotVisible,
-	-- hs.window.filter.windowOnScreen,
-	-- hs.window.filter.windowUnfullscreened,
-	-- hs.window.filter.windowUnhidden,
-	-- hs.window.filter.windowUnminimized,
-	-- hs.window.filter.windowVisible,
-}, filter_cb_func)
-
-for _, w in ipairs(hs.window.allWindows()) do
-	if window_filter:isWindowAllowed(w) and not Container.of(w) then
-		PolicyManager.add_window(w)
-	end
-end
+	hs.window.filter.windowMoved,
+}, filter_cb_func, true)
 
 local show_resizers = false
 hyper_or_esc.bind("r", function ()
