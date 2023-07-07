@@ -3,6 +3,9 @@
 ---@class Screen
 local Screen = {}
 
+---@return integer
+function Screen:id() end
+
 ---@return Geometry
 function Screen:frame() end
 

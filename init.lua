@@ -79,17 +79,11 @@ drag.set_kbd_mods(
 ---[[
 
 local Container = require("tiling.container")
-local LayoutBsp = require("tiling.layout_bsp")
-local layout = LayoutBsp:for_screen(hs.screen.mainScreen())
----@cast layout LayoutBsp
--- local LayoutCols = require("tiling.layout_cols")
--- local layout = LayoutCols:for_screen(hs.screen.mainScreen())
--- ---@cast layout LayoutCols
--- layout:set_max_cols(3)
+local PolicyManager = require("tiling.policy_manager")
 
 ---@param w Window
 ---@return boolean
-local function filter_func(w)
+local function window_filter_func(w)
 	if not w then return false end
 	if not w.id then return false end
 	local w_id = w:id()
@@ -104,22 +98,22 @@ local function filter_func(w)
 	return w:isStandard() and w:isVisible()
 end
 
-local filter = hs.window.filter.new(filter_func)
-filter:setCurrentSpace(true)
+local window_filter = hs.window.filter.new(window_filter_func)
+window_filter:setCurrentSpace(true)
 
 ---@param w Window
 ---@param app_name string
 ---@param ev_name string
 local function filter_cb_func(w, app_name, ev_name)
 	if ev_name == "windowAllowed" then
-		layout:add_window(w)
+		PolicyManager.add_window(w)
 	elseif ev_name == "windowRejected" then
-		layout:remove_window(w)
+		PolicyManager.remove_window(w)
 	end
 end
 
 ----[[
-filter:subscribe({
+window_filter:subscribe({
 	hs.window.filter.windowAllowed,
 	hs.window.filter.windowRejected,
 	-- hs.window.filter.windowCreated,
@@ -140,15 +134,16 @@ filter:subscribe({
 }, filter_cb_func)
 
 for _, w in ipairs(hs.window.allWindows()) do
-	if filter:isWindowAllowed(w) and not Container.of(w) then
-		layout:add_window(w)
+	if window_filter:isWindowAllowed(w) and not Container.of(w) then
+		PolicyManager.add_window(w)
 	end
 end
 
 local show_resizers = false
 hyper_or_esc.bind("r", function ()
 	show_resizers = not show_resizers
-	layout:show_resizers(show_resizers)
+	local curr_policy = PolicyManager.current_policy()
+	curr_policy.top_container:show_resizers(show_resizers)
 end)
 
 ---@param d_fraction number

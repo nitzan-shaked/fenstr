@@ -127,7 +127,9 @@ function Container:remove_child(child_to_remove)
 			table.remove(self._children, i)
 			child_to_remove._parent = nil
 			if #self._children == 0 then
-				self:delete()
+				if self.parent then
+					self:delete()
+				end
 			else
 				self:recalc()
 			end
@@ -331,11 +333,11 @@ end
 ---@param screen Screen
 ---@return Container
 function Container:for_screen(screen)
-	local f = Rect(screen:frame())
+	local rect = Rect(screen:frame())
 	local margin = Size(GAP, GAP)
-	local c = self()
-	c:set_rect(f:with_margins(margin))
-	return c
+	local container = Container()
+	container:set_rect(rect:with_margins(margin))
+	return container
 end
 
 --[[ MODULE ]]

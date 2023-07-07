@@ -1,23 +1,22 @@
 local SizeHint = require("tiling.size_hint")
 local Container = require("tiling.container")
-local Layout = require("tiling.layout")
+local Policy = require("tiling.policy")
 
 local class = require("utils.class")
 
 --[[ LOGIC ]]
 
----@class LayoutBsp: Layout
----@operator call: LayoutBsp
-local LayoutBsp = class("LayoutBsp", {base_cls=Layout})
+---@class PolicyBsp: Policy
+---@operator call: PolicyBsp
+local PolicyBsp = class("PolicyBsp", {base_cls=Policy})
 
 ---@param w Window
 ---@return boolean
-function LayoutBsp:add_window(w)
-	---@type Container
-	local parent = self
+function PolicyBsp:add_window(w)
+	local new_size_hint = SizeHint(0.5)
+	local parent = self.top_container
 	while true do
 		local parent_n_children = #parent._children
-		local new_size_hint = SizeHint(0.5)
 
 		if parent_n_children == 0 and parent._window then
 			parent:wrap_window()
@@ -47,16 +46,17 @@ function LayoutBsp:add_window(w)
 end
 
 ---@param w Window
-function LayoutBsp:remove_window(w)
+function PolicyBsp:remove_window(w)
 	local c = Container.of(w)
 	if c == nil then
 		return
 	end
 	c:delete()
-	if #self._children == 1 then
-		self:unwrap()
+	local top_container = self.top_container
+	if #top_container._children == 1 then
+		top_container:unwrap()
 	else
-		for _, child in ipairs(self._children) do
+		for _, child in ipairs(top_container._children) do
 			child:unwrap()
 		end
 	end
@@ -64,4 +64,4 @@ end
 
 --[[ MODULE ]]
 
-return LayoutBsp
+return PolicyBsp
