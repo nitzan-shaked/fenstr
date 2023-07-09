@@ -143,7 +143,7 @@ local function make_container_larger(d_fraction)
 		local sh = parent._children_size_hints[i]
 		parent._children_size_hints[i] = sh.__cls(sh.fraction + d, sh.min_len)
 	end
-	parent:recalc()
+	parent:_recalc()
 end
 
 hyper_or_esc.bind("9", function () make_container_larger(-0.1) end)

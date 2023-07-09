@@ -74,22 +74,6 @@ function Container:get_split_mode() return self._split_mode end
 ---@return Container[]
 function Container:get_children() return self._children end
 
-
-function Container:_resolve_split_mode()
-	local split_mode = self._split_mode
-	if split_mode == SplitMode.LONG_SIDE then
-		local rect = self._rect
-		split_mode = rect.w >= rect.h and SplitMode.HORIZ or SplitMode.VERT
-	elseif split_mode == SplitMode.SHORT_SIDE then
-		local rect = self._rect
-		split_mode = rect.w <= rect.h and SplitMode.HORIZ or SplitMode.VERT
-	end
-	self._split_axis_number = split_mode == SplitMode.HORIZ and 1 or 2
-	self._split_axis_name = Point:axis_name(self._split_axis_number)
-	self._size_axis_name = Size:axis_name(self._split_axis_number)
-end
-
-
 ---@param rect Rect
 function Container:set_rect(rect)
 	self._rect = rect
@@ -97,7 +81,7 @@ function Container:set_rect(rect)
 	if self._window then
 		self._window:setFrame(self._rect)
 	else
-		self:recalc()
+		self:_recalc()
 	end
 end
 
@@ -142,13 +126,13 @@ function Container:add_child(child_to_add, size_hint)
 	local newly_added_resizer = nil
 	if #self._children > 0 then
 		local i_resizer = #self._resizer_canvases + 1
-		newly_added_resizer = self:new_resizer(i_resizer)
+		newly_added_resizer = self:_new_resizer(i_resizer)
 		table.insert(self._resizer_canvases, newly_added_resizer)
 	end
 	table.insert(self._children_size_hints, size_hint)
 	table.insert(self._children, child_to_add)
 	child_to_add._parent = self
-	self:recalc()
+	self:_recalc()
 	if newly_added_resizer and show_resizers then
 		newly_added_resizer:show()
 	end
@@ -170,7 +154,7 @@ function Container:remove_child(child_to_remove)
 					self:delete()
 				end
 			else
-				self:recalc()
+				self:_recalc()
 			end
 			return
 		end
@@ -244,9 +228,63 @@ function Container.of(win_id)
 	return Container._win_id_to_container[win_id]
 end
 
+---@param show boolean
+---@return Container?
+function Container:show_resizers(show)
+	show_resizers = show
+	for _, canvas in ipairs(self._resizer_canvases) do
+		if show then canvas:show() else canvas:hide() end
+	end
+	for _, child in ipairs(self._children) do
+		child:show_resizers(show)
+	end
+end
+
+---@param i_resizer integer
+---@return number
+function Container:resizer_value(i_resizer)
+	if i_resizer == 0 then
+		return 0
+	end
+	local rect = self._rect
+	if i_resizer == #self._resizer_canvases + 1 then
+		return rect[self._size_axis_name]
+	end
+	local canvas = assert(self._resizer_canvases[i_resizer])
+	local split_axis_name = self._split_axis_name
+	return canvas:topLeft()[split_axis_name] - rect[split_axis_name]
+end
+
+---@param i_resizer integer
+---@param value number
+function Container:set_resizer_value(i_resizer, value)
+	local min_value = self:resizer_value(i_resizer - 1)
+	local max_value = self:resizer_value(i_resizer + 1)
+	if value < min_value then return end
+	if value > max_value then return end
+	local p = self._rect.top_left
+	local split_axis_name = self._split_axis_name
+	p[split_axis_name] = p[split_axis_name] + value
+	self._resizer_canvases[i_resizer]:topLeft(p)
+end
+
+function Container:_resolve_split_mode()
+	local split_mode = self._split_mode
+	if split_mode == SplitMode.LONG_SIDE then
+		local rect = self._rect
+		split_mode = rect.w >= rect.h and SplitMode.HORIZ or SplitMode.VERT
+	elseif split_mode == SplitMode.SHORT_SIDE then
+		local rect = self._rect
+		split_mode = rect.w <= rect.h and SplitMode.HORIZ or SplitMode.VERT
+	end
+	self._split_axis_number = split_mode == SplitMode.HORIZ and 1 or 2
+	self._split_axis_name = Point:axis_name(self._split_axis_number)
+	self._size_axis_name = Size:axis_name(self._split_axis_number)
+end
+
 ---@param i_resizer integer
 ---@return Canvas
-function Container:new_resizer(i_resizer)
+function Container:_new_resizer(i_resizer)
 	local canvas = hs.canvas.new({})
 	canvas:appendElements({
 		id="rectangle",
@@ -277,7 +315,7 @@ function Container:new_resizer(i_resizer)
 	local function start_drag()
 		assert(not is_dragging)
 		local split_axis_name = self._split_axis_name
-		drag_initial_resizer_value = canvas:topLeft()[split_axis_name] - self._rect[split_axis_name]
+		drag_initial_resizer_value = self:resizer_value(i_resizer)
 		drag_initial_mouse_value = hs.mouse.absolutePosition()[split_axis_name]
 		highlight_resizer()
 		is_dragging = true
@@ -299,7 +337,7 @@ function Container:new_resizer(i_resizer)
 			local curr_mouse_value = hs.mouse.absolutePosition()[self._split_axis_name]
 			local d_mouse = curr_mouse_value - drag_initial_mouse_value
 			local new_resizer_value = drag_initial_resizer_value + d_mouse
-			self:set_resizer(i_resizer, new_resizer_value)
+			self:set_resizer_value(i_resizer, new_resizer_value)
 		elseif e_type == hs.eventtap.event.types.leftMouseUp then
 			canvas_ignore_next_mouse_up = true
 			stop_drag()
@@ -352,32 +390,7 @@ function Container:new_resizer(i_resizer)
 	return canvas
 end
 
----@param i_resizer integer
----@param value number
-function Container:set_resizer(i_resizer, value)
-	if value < 0 then return end
-	local rect = self._rect
-	if value > rect[self._size_axis_name] then return end
-	local canvas = self._resizer_canvases[i_resizer]
-	local p = rect.top_left
-	local split_axis_name = self._split_axis_name
-	p[split_axis_name] = p[split_axis_name] + value
-	canvas:topLeft(p)
-end
-
----@param show boolean
----@return Container?
-function Container:show_resizers(show)
-	show_resizers = show
-	for _, canvas in ipairs(self._resizer_canvases) do
-		if show then canvas:show() else canvas:hide() end
-	end
-	for _, child in ipairs(self._children) do
-		child:show_resizers(show)
-	end
-end
-
-function Container:recalc()
+function Container:_recalc()
 	local n_children = #self._children
 	if n_children == 0 then
 		return
@@ -398,7 +411,7 @@ function Container:recalc()
 	local resizer_size = Size(self._rect.size)
 	resizer_size[size_axis_name] = RESIZER_THICKNESS
 
-	local lengths = self:recalc_lengths()
+	local lengths = self:_recalc_lengths()
 
 	for i, child in ipairs(self._children) do
 		local curr_len = math.floor(lengths[i])
@@ -415,7 +428,7 @@ function Container:recalc()
 end
 
 ---@return number[]
-function Container:recalc_lengths()
+function Container:_recalc_lengths()
 	local n_children = #self._children
 	if n_children == 0 then
 		return {}
@@ -457,10 +470,8 @@ end
 ---@param screen Screen
 ---@return Container
 function Container:for_screen(screen)
-	local rect = Rect(screen:frame())
-	local margin = Size(GAP, GAP)
 	local container = Container()
-	container:set_rect(rect:with_margins(margin))
+	container:set_rect(Rect(screen:frame()))
 	return container
 end
 
