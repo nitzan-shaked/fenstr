@@ -39,6 +39,7 @@ function Container:__init()
 	self._rect = Rect(Point(0, 0), Size(0, 0))
 	self._window = nil
 	self._split_mode = SplitMode.LONG_SIDE
+	self:_resolve_split_mode()
 	self._resizer_canvases = {}
 	self._children_size_hints = {}
 	self._children = {}
@@ -74,9 +75,26 @@ function Container:get_split_mode() return self._split_mode end
 function Container:get_children() return self._children end
 
 
+function Container:_resolve_split_mode()
+	local split_mode = self._split_mode
+	if split_mode == SplitMode.LONG_SIDE then
+		local rect = self._rect
+		split_mode = rect.w >= rect.h and SplitMode.HORIZ or SplitMode.VERT
+	elseif split_mode == SplitMode.SHORT_SIDE then
+		local rect = self._rect
+		split_mode = rect.w <= rect.h and SplitMode.HORIZ or SplitMode.VERT
+	end
+	self._split_axis_number = split_mode == SplitMode.HORIZ and 1 or 2
+	self._split_axis = Point:axis(self._split_axis_number)
+	self._split_axis_name = Point:axis_name(self._split_axis_number)
+	self._size_axis_name = Size:axis_name(self._split_axis_number)
+end
+
+
 ---@param rect Rect
 function Container:set_rect(rect)
 	self._rect = rect
+	self:_resolve_split_mode()
 	if self._window then
 		self._window:setFrame(self._rect)
 	else
@@ -200,6 +218,7 @@ function Container:unwrap()
 			Container._win_id_to_container[child_w:id()] = self
 		end
 		self._split_mode = child._split_mode
+		self:_resolve_split_mode()
 		self._resizer_canvases = child._resizer_canvases
 		self._children_size_hints = child._children_size_hints
 		self._children = child._children
@@ -252,18 +271,15 @@ function Container:new_resizer(i_resizer)
 	local drag_initial_mouse_value
 	---@type number
 	local drag_initial_resizer_value
-	---@type string
-	local drag_axis_name
 
 	---@type EventTap
 	local drag_event_tap
 
 	local function start_drag()
 		assert(not is_dragging)
-		local drag_axis_number, _ = self:resolve_split_mode()
-		drag_axis_name = Point:axis_name(drag_axis_number)
-		drag_initial_resizer_value = canvas:topLeft()[drag_axis_name] - self.rect[drag_axis_name]
-		drag_initial_mouse_value = hs.mouse.absolutePosition()[drag_axis_name]
+		local split_axis_name = self._split_axis_name
+		drag_initial_resizer_value = canvas:topLeft()[split_axis_name] - self._rect[split_axis_name]
+		drag_initial_mouse_value = hs.mouse.absolutePosition()[split_axis_name]
 		highlight_resizer()
 		is_dragging = true
 		drag_event_tap:start()
@@ -281,7 +297,7 @@ function Container:new_resizer(i_resizer)
 		assert(is_dragging)
 		local e_type = e:getType()
 		if e_type == hs.eventtap.event.types.mouseMoved then
-			local curr_mouse_value = hs.mouse.absolutePosition()[drag_axis_name]
+			local curr_mouse_value = hs.mouse.absolutePosition()[self._split_axis_name]
 			local d_mouse = curr_mouse_value - drag_initial_mouse_value
 			local new_resizer_value = drag_initial_resizer_value + d_mouse
 			self:set_resizer(i_resizer, new_resizer_value)
@@ -341,13 +357,11 @@ end
 ---@param value number
 function Container:set_resizer(i_resizer, value)
 	if value < 0 then return end
-	local split_axis_number, _ = self:resolve_split_mode()
-	local split_axis_name = Point:axis_name(split_axis_number)
-	local size_axis_name = Size:axis_name(split_axis_number)
-	local r = self.rect
-	if value > r[size_axis_name] then return end
+	local rect = self._rect
+	if value > rect[self._size_axis_name] then return end
 	local canvas = self._resizer_canvases[i_resizer]
-	local p = self.rect.top_left
+	local p = rect.top_left
+	local split_axis_name = self._split_axis_name
 	p[split_axis_name] = p[split_axis_name] + value
 	canvas:topLeft(p)
 end
@@ -364,30 +378,14 @@ function Container:show_resizers(show)
 	end
 end
 
----@return number, number
-function Container:resolve_split_mode()
-	local split_mode = self._split_mode
-	if split_mode == SplitMode.LONG_SIDE then
-		local rect = self._rect
-		split_mode = rect.w >= rect.h and SplitMode.HORIZ or SplitMode.VERT
-	elseif split_mode == SplitMode.SHORT_SIDE then
-		local rect = self._rect
-		split_mode = rect.w <= rect.h and SplitMode.HORIZ or SplitMode.VERT
-	end
-	local split_axis_number = split_mode == SplitMode.HORIZ and 1 or 2
-	local other_axis_number = 3 - split_axis_number
-	return split_axis_number, other_axis_number
-end
-
 function Container:recalc()
 	local n_children = #self._children
 	if n_children == 0 then
 		return
 	end
 
-	local split_axis_number = self:resolve_split_mode()
-	local split_axis = Point:axis(split_axis_number)
-	local size_axis_name = Size:axis_name(split_axis_number)
+	local split_axis = self._split_axis
+	local size_axis_name = self._size_axis_name
 
 	local gap_before_resizer = math.floor(GAP - RESIZER_THICKNESS) / 2
 	local gap_after_resizer = GAP - (gap_before_resizer + RESIZER_THICKNESS)
@@ -418,9 +416,7 @@ function Container:recalc_lengths()
 		return {}
 	end
 
-	local split_axis_number = self:resolve_split_mode()
-	local size_axis_name = Size:axis_name(split_axis_number)
-	local total_supply = self._rect[size_axis_name] - GAP * (n_children - 1)
+	local total_supply = self._rect[self._size_axis_name] - GAP * (n_children - 1)
 
 	---@type number[]
 	local min_lengths = {}
