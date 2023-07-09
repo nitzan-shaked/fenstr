@@ -85,7 +85,6 @@ function Container:_resolve_split_mode()
 		split_mode = rect.w <= rect.h and SplitMode.HORIZ or SplitMode.VERT
 	end
 	self._split_axis_number = split_mode == SplitMode.HORIZ and 1 or 2
-	self._split_axis = Point:axis(self._split_axis_number)
 	self._split_axis_name = Point:axis_name(self._split_axis_number)
 	self._size_axis_name = Size:axis_name(self._split_axis_number)
 end
@@ -384,28 +383,34 @@ function Container:recalc()
 		return
 	end
 
-	local split_axis = self._split_axis
+	local curr_pos = Point(self._rect.top_left)
+	local split_axis_name = self._split_axis_name
+	---@param delta number
+	local function inc_curr_pos(delta)
+		curr_pos[split_axis_name] = curr_pos[split_axis_name] + delta
+	end
+
+	local curr_cell_size = Size(self._rect.size)
 	local size_axis_name = self._size_axis_name
 
 	local gap_before_resizer = math.floor(GAP - RESIZER_THICKNESS) / 2
 	local gap_after_resizer = GAP - (gap_before_resizer + RESIZER_THICKNESS)
 	local resizer_size = Size(self._rect.size)
 	resizer_size[size_axis_name] = RESIZER_THICKNESS
-	local curr_cell_size = Size(self._rect.size)
 
 	local lengths = self:recalc_lengths()
-	local curr_pos = Point(self._rect.top_left)
+
 	for i, child in ipairs(self._children) do
 		local curr_len = math.floor(lengths[i])
 		curr_cell_size[size_axis_name] = curr_len
 		child:set_rect(Rect(curr_pos, curr_cell_size))
-		curr_pos = curr_pos + split_axis * curr_len
+		inc_curr_pos(curr_len)
 
-		curr_pos = curr_pos + split_axis * gap_before_resizer
+		inc_curr_pos(gap_before_resizer)
 		if i < n_children then
 			self._resizer_canvases[i]:frame(Rect(curr_pos, resizer_size))
 		end
-		curr_pos = curr_pos + split_axis * (RESIZER_THICKNESS + gap_after_resizer)
+		inc_curr_pos(RESIZER_THICKNESS + gap_after_resizer)
 	end
 end
 
