@@ -78,7 +78,6 @@ drag.set_kbd_mods(
 --[[ TILING ]]
 ---[[
 
-local Container = require("tiling.container")
 local PolicyManager = require("tiling.policy_manager")
 
 ---@param w Window
@@ -104,7 +103,6 @@ local window_filter = hs.window.filter.new(window_filter_predicate)
 ---@param app_name string
 ---@param ev_name string
 local function window_filter_subscribe_callback(w, app_name, ev_name)
-	-- print(w:id(), " ", ev_name)
 	if ev_name == "windowAllowed" then
 		PolicyManager.on_window_allowed(w)
 	elseif ev_name == "windowRejected" then
@@ -126,26 +124,4 @@ hyper_or_esc.bind("r", function ()
 	local curr_policy = PolicyManager.current_policy()
 	curr_policy.top_container:show_resizers(show_resizers)
 end)
-
----@param d_fraction number
-local function make_container_larger(d_fraction)
-	local w = hs.window.focusedWindow()
-	if not w then return end
-	local container = Container.of(w)
-	if not container then return end
-	local parent = container.parent
-	if not parent then return end
-	local n_children = #parent._children
-	if n_children < 2 then return end
-	local d_other_fraction = -d_fraction / (n_children - 1)
-	for i, child in ipairs(parent._children) do
-		local d = child == container and d_fraction or d_other_fraction
-		local sh = parent._children_size_hints[i]
-		parent._children_size_hints[i] = sh.__cls(sh.fraction + d, sh.min_len)
-	end
-	parent:_recalc()
-end
-
-hyper_or_esc.bind("9", function () make_container_larger(-0.1) end)
-hyper_or_esc.bind("0", function () make_container_larger( 0.1) end)
 --]]
