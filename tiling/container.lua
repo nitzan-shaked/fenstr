@@ -9,7 +9,7 @@ local class = require("utils.class")
 
 --[[ CONFIG ]]
 
-local GAP = 50
+local GAP = 15
 
 local RESIZER_THICKNESS = 7
 local RESIZER_COLOR = {red=0, green=1, blue=1, alpha=1}
@@ -217,6 +217,25 @@ function Container:set_window(w)
 		self._window = w
 		self._window:setFrame(self._rect)
 	end
+end
+
+function Container:reverse_children()
+	local n_children = #self._children
+	local new_size_hints = {}
+	local new_children = {}
+	for i = n_children, 1, -1 do
+		table.insert(new_size_hints, self._children_size_hints[i])
+		table.insert(new_children, self._children[i])
+	end
+	self._children_size_hints = new_size_hints
+	self._children = new_children
+	self:_recalc()
+end
+
+function Container:reverse_split_mode()
+	self._split_mode = SplitMode.opposite[self._split_mode]
+	self:_resolve_split_mode()
+	self:_recalc()
 end
 
 ---@param w Window

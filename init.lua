@@ -76,7 +76,7 @@ drag.set_kbd_mods(
 )
 
 --[[ TILING ]]
----[[
+--[[
 
 local PolicyManager = require("tiling.policy_manager")
 
@@ -123,5 +123,25 @@ hyper_or_esc.bind("r", function ()
 	show_resizers = not show_resizers
 	local curr_policy = PolicyManager.current_policy()
 	curr_policy.top_container:show_resizers(show_resizers)
+end)
+
+hyper_or_esc.bind("8", function ()
+	local curr_policy = PolicyManager.current_policy()
+	curr_policy.top_container:reverse_children()
+end)
+
+hyper_or_esc.bind("9", function ()
+	local curr_policy = PolicyManager.current_policy()
+	curr_policy.top_container:reverse_split_mode()
+end)
+
+local rotate = 0
+hyper_or_esc.bind("0", function ()
+	local c = PolicyManager.current_policy().top_container
+	c:reverse_split_mode()
+	if rotate % 2 == 1 then
+		c:reverse_children()
+	end
+	rotate = (rotate + 1) % 4
 end)
 --]]
