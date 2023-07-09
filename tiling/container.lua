@@ -50,7 +50,7 @@ function ContainerResizer:__init(container, i_resizer)
 	}, function (e) self:drag_event_handler(e) end)
 	self._drag_ignore_next_mouse_up = false
 	self._drag_initial_mouse_value = 0
-	self._drag_initial_resizer_value = 0
+	self._drag_initial_middle_of_resizer = 0
 end
 
 function ContainerResizer:delete()
@@ -74,8 +74,8 @@ function ContainerResizer:unhighlight()
 end
 
 ---@param value integer
-function ContainerResizer:set_pos(value)
-	local p = self._container:_point_at(value + GAP / 2 - RESIZER_THICKNESS / 2)
+function ContainerResizer:set_middle_at(value)
+	local p = self._container:_point_at(value - RESIZER_THICKNESS / 2)
 	self._canvas:topLeft(p)
 end
 
@@ -110,7 +110,7 @@ end
 
 function ContainerResizer:start_drag()
 	assert(not self._is_dragging)
-	self._drag_initial_resizer_value = self._container:resizer_value(self._i_resizer)
+	self._drag_initial_middle_of_resizer = self._container:_middle_of_resizer(self._i_resizer)
 	self._drag_initial_mouse_value = hs.mouse.absolutePosition()[self._container._split_axis_name]
 	self:highlight()
 	self._is_dragging = true
@@ -131,8 +131,8 @@ function ContainerResizer:drag_event_handler(e)
 	if e_type == hs.eventtap.event.types.mouseMoved then
 		local curr_mouse_value = hs.mouse.absolutePosition()[self._container._split_axis_name]
 		local d_mouse = curr_mouse_value - self._drag_initial_mouse_value
-		local new_resizer_value = self._drag_initial_resizer_value + d_mouse + GAP / 2
-		self._container:place_resizer_at(self._i_resizer, new_resizer_value)
+		local new_middle_of_resizer = self._drag_initial_middle_of_resizer + d_mouse
+		self._container:place_resizer_at(self._i_resizer, new_middle_of_resizer)
 	elseif e_type == hs.eventtap.event.types.leftMouseUp then
 		self._drag_ignore_next_mouse_up = true
 		self:stop_drag()
@@ -376,43 +376,47 @@ end
 
 ---@param i_child integer
 ---@return number
-function Container:left_of_child(i_child)
+function Container:_left_of_child(i_child)
 	return self._children_pos[i_child]
 end
 
 ---@param i_child integer
 ---@return number
-function Container:right_of_child(i_child)
+function Container:_right_of_child(i_child)
 	return self._children_pos[i_child] + self._children_lengths[i_child]
 end
 
 ---@param i_resizer integer
 ---@return number
-function Container:resizer_value(i_resizer)
-	if i_resizer == 0 then
-		return 0
-	end
-	assert(i_resizer <= #self._children)
-	return self._children_pos[i_resizer] + self._children_lengths[i_resizer]
+function Container:_middle_of_resizer(i_resizer)
+	return self:_right_of_child(i_resizer) + GAP / 2
 end
 
 ---@param i_resizer integer
----@param value number
-function Container:place_resizer_at(i_resizer, value)
-	local i_left_child = i_resizer
+---@param middle_of_resizer number
+function Container:place_resizer_at(i_resizer, middle_of_resizer)
+	local i_left_child  = i_resizer
 	local i_right_child = i_resizer + 1
-	local left_child_left_pos = self:resizer_value(i_resizer - 1) + GAP
-	local right_child_right_pos = self:resizer_value(i_resizer + 1)
-	local min_resizer_value = left_child_left_pos   + self._children_size_hints[i_left_child].min_len
-	local max_resizer_value = right_child_right_pos - self._children_size_hints[i_right_child].min_len
-	if value < min_resizer_value then return end
-	if value > max_resizer_value then return end
+
+	local left_of_left_child   = self:_left_of_child(i_left_child)
+	local right_of_right_child = self:_right_of_child(i_right_child)
+
+	local left_child_min_len  = self._children_size_hints[i_left_child].min_len
+	local right_child_min_len = self._children_size_hints[i_right_child].min_len
+
+	local left_of_resizer  = middle_of_resizer - RESIZER_THICKNESS / 2
+	local right_of_resizer = middle_of_resizer + RESIZER_THICKNESS / 2
+
+	local new_left_child_len  = left_of_resizer - left_of_left_child
+	local new_right_child_len = right_of_right_child - right_of_resizer
+
+	if new_left_child_len  < left_child_min_len  then return end
+	if new_right_child_len < right_child_min_len then return end
+
 	local n_children = #self._children
 	local total_supply = self._rect[self._size_axis_name] - GAP * (n_children - 1)
-	local new_left_child_len = value - left_child_left_pos
-	local new_right_child_len = right_child_right_pos - (value + GAP)
-	self._children_size_hints[i_left_child]  = SizeHint(new_left_child_len  / total_supply)
-	self._children_size_hints[i_right_child] = SizeHint(new_right_child_len / total_supply)
+	self._children_size_hints[i_left_child]  = SizeHint(new_left_child_len  / total_supply, left_child_min_len)
+	self._children_size_hints[i_right_child] = SizeHint(new_right_child_len / total_supply, right_child_min_len)
 	self:_recalc()
 end
 
@@ -463,7 +467,7 @@ function Container:_recalc()
 		local curr_len = self._children_lengths[i]
 		child:set_rect(Rect(self:_point_at(curr_pos), self:_size_of(curr_len)))
 		if i < n_children then
-			self._resizers[i]:set_pos(curr_pos + curr_len)
+			self._resizers[i]:set_middle_at(curr_pos + curr_len + GAP / 2)
 		end
 	end
 end
