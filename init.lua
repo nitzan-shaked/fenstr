@@ -83,7 +83,7 @@ local PolicyManager = require("tiling.policy_manager")
 
 ---@param w Window
 ---@return boolean
-local function window_filter_func(w)
+local function window_filter_predicate(w)
 	if not w then return false end
 	if not w.id then return false end
 	local w_id = w:id()
@@ -98,31 +98,27 @@ local function window_filter_func(w)
 	return w:isStandard() and w:isVisible()
 end
 
-local window_filter = hs.window.filter.new(window_filter_func)
+local window_filter = hs.window.filter.new(window_filter_predicate)
 
 ---@param w Window
 ---@param app_name string
 ---@param ev_name string
-local function filter_cb_func(w, app_name, ev_name)
+local function window_filter_subscribe_callback(w, app_name, ev_name)
 	-- print(w:id(), " ", ev_name)
 	if ev_name == "windowAllowed" then
 		PolicyManager.on_window_allowed(w)
 	elseif ev_name == "windowRejected" then
 		PolicyManager.on_window_rejected(w)
-
 	elseif ev_name == "windowMoved" then
 		PolicyManager.on_window_moved(w)
-
 	end
-
 end
 
-----[[
 window_filter:subscribe({
 	hs.window.filter.windowAllowed,
 	hs.window.filter.windowRejected,
 	hs.window.filter.windowMoved,
-}, filter_cb_func, true)
+}, window_filter_subscribe_callback, true)
 
 local show_resizers = false
 hyper_or_esc.bind("r", function ()

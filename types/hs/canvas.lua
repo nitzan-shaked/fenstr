@@ -69,6 +69,12 @@ function Canvas:show() end
 
 function Canvas:delete() end
 
+---@param down boolean?
+---@param up boolean?
+---@param enterExit boolean?
+---@param move boolean?
+function Canvas:canvasMouseEvents(down, up, enterExit, move) end
+
 ---@param callback function()
 function Canvas:mouseCallback(callback) end
 

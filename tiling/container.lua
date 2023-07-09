@@ -118,7 +118,8 @@ function Container:add_child(child_to_add, size_hint)
 	assert(not self._window)
 	assert(child_to_add._parent == nil)
 	if #self._children > 0 then
-		table.insert(self._resizer_canvases, self:new_resizer())
+		local i_resizer = #self._resizer_canvases + 1
+		table.insert(self._resizer_canvases, self:new_resizer(i_resizer))
 	end
 	table.insert(self._children_size_hints, size_hint)
 	table.insert(self._children, child_to_add)
@@ -215,29 +216,114 @@ function Container.of(win_id)
 	return Container._win_id_to_container[win_id]
 end
 
+---@param i_resizer integer
 ---@return Canvas
-function Container:new_resizer()
+function Container:new_resizer(i_resizer)
 	local canvas = hs.canvas.new({})
 	canvas:appendElements({
+		id="rectangle",
 		type="rectangle",
 		action="fill",
 		fillColor=RESIZER_COLOR,
-		trackMouseEnterExit=true,
 	})
+
+	local function highlight_resizer()
+		canvas["rectangle"].fillColor = RESIZER_HOVER_COLOR
+	end
+
+	local function unhighlight_resizer()
+		canvas["rectangle"].fillColor = RESIZER_COLOR
+	end
+
+	local is_dragging = false
+	local canvas_ignore_next_mouse_up = false
+
+	---@type Point
+	local drag_initial_mouse_pos
+	---@type Point
+	local drag_initial_resizer_pos
+	---@type string
+	local other_axis_name
+
+	local drag_event_tap
+
+	local function start_drag()
+		assert(not is_dragging)
+		local _, other_axis_number = self:resolve_split_mode()
+		other_axis_name = Point:axis_name(other_axis_number)
+		drag_initial_resizer_pos = Point(canvas:topLeft())
+		drag_initial_mouse_pos = Point(hs.mouse.absolutePosition())
+		highlight_resizer()
+		is_dragging = true
+		drag_event_tap:start()
+	end
+
+	local function stop_drag()
+		assert(is_dragging)
+		drag_event_tap:stop()
+		is_dragging = false
+		unhighlight_resizer()
+	end
+
+	---@param e Event
+	local function drag_event_handler(e)
+		assert(is_dragging)
+		local e_type = e:getType()
+		if e_type == hs.eventtap.event.types.mouseMoved then
+			local curr_mouse_pos = Point(hs.mouse.absolutePosition())
+			local d_mouse = curr_mouse_pos - drag_initial_mouse_pos
+			d_mouse[other_axis_name] = 0
+			local new_resizer_pos = drag_initial_resizer_pos + d_mouse
+			canvas:topLeft(new_resizer_pos)
+		elseif e_type == hs.eventtap.event.types.leftMouseUp then
+			canvas_ignore_next_mouse_up = true
+			stop_drag()
+		end
+	end
+
+	drag_event_tap = hs.eventtap.new({
+		hs.eventtap.event.types.mouseMoved,
+		hs.eventtap.event.types.leftMouseUp,
+	}, drag_event_handler)
+
+	local function on_canvas_enter()
+		if is_dragging then return end
+		canvas_ignore_next_mouse_up = false
+		highlight_resizer()
+	end
+
+	local function on_canvas_exit()
+		if is_dragging then return end
+		canvas_ignore_next_mouse_up = false
+		unhighlight_resizer()
+	end
+
+	local function on_canvas_mouse_up()
+		if is_dragging then return end
+		if canvas_ignore_next_mouse_up then
+			canvas_ignore_next_mouse_up = false
+			return
+		end
+		start_drag()
+	end
 
 	---@param ev_canvas Canvas
 	---@param ev_type string
 	---@param elem_id integer | string
 	---@param x number
 	---@param y number
-	local function mouse_callback(ev_canvas, ev_type, elem_id, x, y)
+	local function canvas_mouse_callback(ev_canvas, ev_type, elem_id, x, y)
 		if ev_type == "mouseEnter" then
-			ev_canvas[elem_id].fillColor = RESIZER_HOVER_COLOR
+			on_canvas_enter()
 		elseif ev_type == "mouseExit" then
-			ev_canvas[elem_id].fillColor = RESIZER_COLOR
+			on_canvas_exit()
+		elseif ev_type == "mouseUp" then
+			on_canvas_mouse_up()
 		end
 	end
-	canvas:mouseCallback(mouse_callback)
+	canvas:canvasMouseEvents(nil, true, true, nil)
+	canvas:mouseCallback(canvas_mouse_callback)
+
 	return canvas
 end
 
