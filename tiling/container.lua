@@ -248,45 +248,22 @@ function Container:new_resizer(i_resizer)
 	local is_dragging = false
 	local canvas_ignore_next_mouse_up = false
 
-	---@type Point
-	local drag_initial_mouse_pos
-	---@type Point
-	local drag_initial_resizer_pos
+	---@type number
+	local drag_initial_mouse_value
+	---@type number
+	local drag_initial_resizer_value
 	---@type string
 	local drag_axis_name
-	---@type string
-	local drag_other_axis_name
-	---@type string
-	local size_axis_name
-
-	---@type number
-	local resizer_min_value
-	---@type number
-	local resizer_max_value
-
-	---@type number
-	local min_drag_axis_value
-	---@type number
-	local max_drag_axis_value
 
 	---@type EventTap
 	local drag_event_tap
 
 	local function start_drag()
 		assert(not is_dragging)
-		local drag_axis_number, other_axis_number = self:resolve_split_mode()
+		local drag_axis_number, _ = self:resolve_split_mode()
 		drag_axis_name = Point:axis_name(drag_axis_number)
-		size_axis_name = Size:axis_name(drag_axis_number)
-		drag_other_axis_name = Point:axis_name(other_axis_number)
-
-		local r = self.rect
-		resizer_min_value = 0
-		resizer_max_value = r[size_axis_name]
-		-- min_drag_axis_value = r[drag_axis_name .. "1"]
-		-- max_drag_axis_value = r[drag_axis_name .. "2"]
-
-		drag_initial_resizer_pos = Point(canvas:topLeft())
-		drag_initial_mouse_pos = Point(hs.mouse.absolutePosition())
+		drag_initial_resizer_value = canvas:topLeft()[drag_axis_name] - self.rect[drag_axis_name]
+		drag_initial_mouse_value = hs.mouse.absolutePosition()[drag_axis_name]
 		highlight_resizer()
 		is_dragging = true
 		drag_event_tap:start()
@@ -304,18 +281,10 @@ function Container:new_resizer(i_resizer)
 		assert(is_dragging)
 		local e_type = e:getType()
 		if e_type == hs.eventtap.event.types.mouseMoved then
-			local curr_mouse_pos = Point(hs.mouse.absolutePosition())
-			local d_mouse = curr_mouse_pos - drag_initial_mouse_pos
-			d_mouse[drag_other_axis_name] = 0
-			local new_resizer_pos = drag_initial_resizer_pos + d_mouse
-			local new_resizer_value = new_resizer_pos[drag_axis_name]
-			if (
-				new_resizer_value >= min_drag_axis_value and
-				new_resizer_value <= max_drag_axis_value
-			) then
-				canvas:topLeft(new_resizer_pos)
-				self:set_resizer(i_resizer, new_resizer_value)
-			end
+			local curr_mouse_value = hs.mouse.absolutePosition()[drag_axis_name]
+			local d_mouse = curr_mouse_value - drag_initial_mouse_value
+			local new_resizer_value = drag_initial_resizer_value + d_mouse
+			self:set_resizer(i_resizer, new_resizer_value)
 		elseif e_type == hs.eventtap.event.types.leftMouseUp then
 			canvas_ignore_next_mouse_up = true
 			stop_drag()
@@ -371,7 +340,16 @@ end
 ---@param i_resizer integer
 ---@param value number
 function Container:set_resizer(i_resizer, value)
-	local drag_axis_number, other_axis_number = self:resolve_split_mode()
+	if value < 0 then return end
+	local split_axis_number, _ = self:resolve_split_mode()
+	local split_axis_name = Point:axis_name(split_axis_number)
+	local size_axis_name = Size:axis_name(split_axis_number)
+	local r = self.rect
+	if value > r[size_axis_name] then return end
+	local canvas = self._resizer_canvases[i_resizer]
+	local p = self.rect.top_left
+	p[split_axis_name] = p[split_axis_name] + value
+	canvas:topLeft(p)
 end
 
 ---@param show boolean
