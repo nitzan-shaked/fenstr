@@ -341,11 +341,12 @@ function Container:unwrap()
 		for _, adopted_resizer in ipairs(self._resizers) do
 			adopted_resizer._container = self
 		end
-		self:_resolve_split_mode()
 		child._parent = nil
 		child._window = nil
 		child._children = {}
+		child._resizers = {}
 		child:delete()
+		self:_resolve_split_mode()
 	end
 end
 
