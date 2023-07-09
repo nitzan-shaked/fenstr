@@ -11,7 +11,7 @@ local class = require("utils.class")
 
 local GAP = 50
 
-local RESIZER_THICKNESS = 20
+local RESIZER_THICKNESS = 7
 local RESIZER_COLOR = {red=0, green=1, blue=1, alpha=1}
 local RESIZER_HOVER_COLOR = {red=1, green=0, blue=0, alpha=1}
 
@@ -40,7 +40,7 @@ function ContainerResizer:__init(container, i_resizer)
 		fillColor=RESIZER_COLOR,
 	})
 	self._canvas:size(self._container._resizer_size)
-	self._canvas:canvasMouseEvents(nil, true, true, nil)
+	self._canvas:canvasMouseEvents(false, true, true, false)
 	self._canvas:mouseCallback(function(...) self:canvas_mouse_callback(...) end)
 
 	self._is_dragging = false
@@ -48,6 +48,9 @@ function ContainerResizer:__init(container, i_resizer)
 		hs.eventtap.event.types.mouseMoved,
 		hs.eventtap.event.types.leftMouseUp,
 	}, function (e) self:drag_event_handler(e) end)
+	self._drag_refresh_timer = hs.timer.doEvery(0.050, function () self:refresh_drag() end)
+	self._drag_refresh_timer:stop()
+	self._drag_refresh_last_dmouse = 0
 	self._drag_ignore_next_mouse_up = false
 	self._drag_initial_mouse_value = 0
 	self._drag_initial_middle_of_resizer = 0
@@ -90,16 +93,14 @@ end
 ---@param x number
 ---@param y number
 function ContainerResizer:canvas_mouse_callback(ev_canvas, ev_type, elem_id, x, y)
+	assert(not self._is_dragging)
 	if ev_type == "mouseEnter" then
-		if self._is_dragging then return end
 		self._drag_ignore_next_mouse_up = false
 		self:highlight()
 	elseif ev_type == "mouseExit" then
-		if self._is_dragging then return end
 		self._drag_ignore_next_mouse_up = false
 		self:unhighlight()
 	elseif ev_type == "mouseUp" then
-		if self._is_dragging then return end
 		if self._drag_ignore_next_mouse_up then
 			self._drag_ignore_next_mouse_up = false
 			return
@@ -113,27 +114,43 @@ function ContainerResizer:start_drag()
 	self._drag_initial_middle_of_resizer = self._container:_middle_of_resizer(self._i_resizer)
 	self._drag_initial_mouse_value = hs.mouse.absolutePosition()[self._container._split_axis_name]
 	self:highlight()
+	self._canvas:canvasMouseEvents(false, false, false, false)
 	self._is_dragging = true
 	self._drag_event_tap:start()
+	self._drag_refresh_timer:start()
 end
 
 function ContainerResizer:stop_drag()
 	assert(self._is_dragging)
+	self._drag_refresh_timer:stop()
 	self._drag_event_tap:stop()
 	self._is_dragging = false
+	self._canvas:canvasMouseEvents(false, true, true, false)
 	self:unhighlight()
 end
 
----@param e Event
-function ContainerResizer:drag_event_handler(e)
+function ContainerResizer:refresh_drag()
+	local curr_mouse_value = hs.mouse.absolutePosition()[self._container._split_axis_name]
+	local d_mouse = curr_mouse_value - self._drag_initial_mouse_value
+	if d_mouse == self._drag_refresh_last_dmouse then
+		return
+	end
+	local new_middle_of_resizer = self._drag_initial_middle_of_resizer + d_mouse
+	self._container:place_resizer_at(self._i_resizer, new_middle_of_resizer)
+	self._drag_refresh_last_dmouse = d_mouse
+end
+
+---@param ev Event
+function ContainerResizer:drag_event_handler(ev)
 	assert(self._is_dragging)
-	local e_type = e:getType()
-	if e_type == hs.eventtap.event.types.mouseMoved then
-		local curr_mouse_value = hs.mouse.absolutePosition()[self._container._split_axis_name]
-		local d_mouse = curr_mouse_value - self._drag_initial_mouse_value
-		local new_middle_of_resizer = self._drag_initial_middle_of_resizer + d_mouse
-		self._container:place_resizer_at(self._i_resizer, new_middle_of_resizer)
-	elseif e_type == hs.eventtap.event.types.leftMouseUp then
+	local ev_raw_flags = ev:rawFlags()
+	if ev_raw_flags & hs.eventtap.event.rawFlagMasks.nonCoalesced ~= 0 then
+		return
+	end
+	local ev_type = ev:getType()
+	if ev_type == hs.eventtap.event.types.mouseMoved then
+		self:refresh_drag()
+	elseif ev_type == hs.eventtap.event.types.leftMouseUp then
 		self._drag_ignore_next_mouse_up = true
 		self:stop_drag()
 	end
