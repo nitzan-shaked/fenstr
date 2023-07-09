@@ -11,7 +11,7 @@ local SizeHint = class("SizeHint")
 ---@param min_len integer?
 function SizeHint:__init(fraction, min_len)
 	assert(fraction > 0 and fraction <= 1)
-	min_len = min_len or 0
+	min_len = min_len or 64
 	self.fraction = fraction
 	self.min_len = min_len
 end
