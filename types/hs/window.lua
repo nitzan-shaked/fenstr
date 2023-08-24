@@ -30,20 +30,20 @@ function Window:isVisible() end
 ---@return Geometry
 function Window:frame() end
 
----@param frame Geometry | Rect
+---@param frame Rect | Geometry
 function Window:setFrame(frame) end
 
 ---@return Geometry
 function Window:size() end
 
----@param size Geometry | Size
+---@param size Size | Geometry
 ---@return nil
 function Window:setSize(size) end
 
 ---@return Geometry
 function Window:topLeft(p) end
 
----@param p Geometry | Point
+---@param p Point | Geometry
 function Window:setTopLeft(p) end
 
 function Window:raise() end
