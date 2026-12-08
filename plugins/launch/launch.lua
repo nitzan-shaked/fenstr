@@ -85,17 +85,36 @@ end
 
 function Launch:newEdgeWindow()
 	self:_check_loaded_and_started()
-	local app = hs.appfinder.appFromName("Microsoft Edge")
+	hs.osascript.applescript([[
+		set appName to "Microsoft Edge"
+
+		if application appName is not running then
+			tell application appName to launch
+
+		else
+			tell application appName
+				make new window
+				activate
+			end tell
+
+		end if
+	]])
+end
+
+
+function Launch:newGhosttyWindow()
+	self:_check_loaded_and_started()
+	local app = hs.appfinder.appFromName("Ghostty")
 	if not app then
-		hs.application.launchOrFocus("Microsoft Edge")
+		hs.application.launchOrFocus("Ghostty")
 		return
 	end
 	if not app:isRunning() then
 		return
 	end
 	hs.osascript.applescript([[
-		tell application "Microsoft Edge"
-			make new window
+		tell application "Ghostty"
+			new window
 			activate
 		end tell
 	]])
@@ -114,6 +133,7 @@ function Launch:newIterm2Window()
 		end tell
 	]])
 end
+
 
 
 function Launch:launchMacPass()

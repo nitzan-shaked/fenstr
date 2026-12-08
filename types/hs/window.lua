@@ -30,6 +30,9 @@ function Window:isVisible() end
 ---@return Geometry
 function Window:frame() end
 
+---@return Geometry?
+function Window:zoomButtonRect() end
+
 ---@param frame Rect | Geometry
 function Window:setFrame(frame) end
 

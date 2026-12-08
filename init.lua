@@ -14,15 +14,11 @@ for _, core_module in pairs(core_modules) do
 	core_module:start()
 end
 
---[[ DEBUG ]]
-
-core_modules.hyper:bind("y", hs.toggleConsole)
-
 --[[ PLUGINS ]]
 
 print("-- Loading plugins")
 local PluginsManager = require("plugins_manager")
-PluginsManager.init("plugins")
+PluginsManager.init(hs.configdir .. "/plugins")
 
 local plugins = PluginsManager.getPluginsMap()
 
@@ -32,11 +28,10 @@ local SettingsManager = require("settings_manager")
 SettingsManager.init(plugins)
 SettingsManager.reloadSettings()
 
-core_modules.hyper:bind(",", function() SettingsManager.showSettingsDialog(true,  true,  false) end)
-core_modules.hyper:bind(".", function() SettingsManager.showSettingsDialog(false, false, true ) end)
---core_modules.hyper:bind("b", function() plugins["launch"]:newChromeWindow() end)
---core_modules.hyper:bind("e", function() plugins["launch"]:newEdgeWindow() end)
-core_modules.hyper:bind("b", function() plugins["launch"]:newEdgeWindow() end)
+-- Hyper (capslock held = launch bound apps, tapped = Escape) and its ",", ".",
+-- "b", "f", "t", "k", "n", "l", "h" bindings moved to Win-Tool's Hyper tab
+-- (id.oak.win-tool). Hammerspoon's own settings dialog is still reachable from
+-- the console: SettingsManager.showSettingsDialog(true, true, true).
 
 --[[ EXPERIMENTAL TILING ]]--
 

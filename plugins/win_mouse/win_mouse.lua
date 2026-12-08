@@ -144,6 +144,7 @@ end
 
 
 function WinMouse:_stop_drag()
+	if self._drag_mode == nil then return end
 	self._drag_mode = nil
 	self._drag_event_tap:stop()
 	if (self._drag_do_snap) then
